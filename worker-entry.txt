@@ -1,0 +1,15 @@
+export default {async fetch(request,env){
+ const path=new URL(request.url).pathname;
+ if(path.startsWith('/api/')){
+   const bucket=env.BUCKET||Object.values(env).find(v=>typeof v?.get==='function'&&typeof v?.put==='function'&&typeof v?.list==='function');
+   if(!bucket)return Response.json({error:'Workspace storage is not bound.'},{status:503});
+   let priorETag;const storage={get:async()=>{const object=await bucket.get('coe/workspace.json');if(!object)return null;priorETag=object.etag;return object.json()},put:async(s,version)=>{const obj=await bucket.put('coe/workspace.json',JSON.stringify(s),{onlyIf:version?{etagMatches:priorETag}:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}});return !!obj}};
+   let aiTag;
+   storage.getAI=async()=>{const obj=await bucket.get('coe/inference.enc');aiTag=obj?.etag;return obj?obj.json():null};
+   storage.putAI=async(record,revision)=>!!await bucket.put('coe/inference.enc',JSON.stringify(record),{onlyIf:revision?{etagMatches:aiTag}:{etagDoesNotMatch:'*'}});
+   return api(request,env,storage,{id:request.headers.get('oai-authenticated-user-id'),email:request.headers.get('oai-authenticated-user-email')||''})
+ }
+ const file=assets[path==='/'?'/index.html':path];if(!file)return new Response('Not found',{status:404});
+ return new Response(path.endsWith('.png')?Uint8Array.from(atob(file.body),c=>c.charCodeAt(0)):file.body,{headers:{'content-type':file.type,'cache-control':'no-cache','x-content-type-options':'nosniff'}})
+}};
+

@@ -1,0 +1,10 @@
+{
+  "name": "corporate-lakehouse",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node local.mjs",
+    "build": "node build.mjs",
+    "test": "node --test checks.mjs ai-checks.mjs registry-checks.mjs"
+  }
+}
