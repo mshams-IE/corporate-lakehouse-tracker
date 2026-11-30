@@ -1,7 +1,7 @@
 {
   "framework": null,
-  "buildCommand": "node build-vercel.mjs",
-  "outputDirectory": "public",
+  "buildCommand": "npm run build:web",
+  "outputDirectory": "dist/vercel",
   "rewrites": [
     {
       "source": "/api/:operation",

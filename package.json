@@ -5,6 +5,19 @@
   "scripts": {
     "start": "node local.mjs",
     "build": "node build.mjs",
-    "test": "node --test checks.mjs ai-checks.mjs registry-checks.mjs"
+    "test": "node --test checks.mjs ai-checks.mjs registry-checks.mjs",
+    "build:web": "vite build",
+    "check:web": "tsc --noEmit",
+    "dev:web": "vite"
+  },
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "vite": "7.3.3",
+    "typescript": "5.9.3",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3"
   }
 }

@@ -1,6 +1,6 @@
 # Corporate Lakehouse on Vercel
 
-Import the repository with the Other framework preset. The repository specifies the build command and the public output directory in vercel.json. The ChatGPT Sites build remains available through npm run build.
+Import the repository with the Other framework preset. The repository uses React and TypeScript for the workspace shell and registry. Vite builds the browser assets into dist/vercel. The build command and output directory are set in vercel.json. The ChatGPT Sites build remains available through npm run build.
 
 ## Vercel environment variables
 
@@ -17,5 +17,5 @@ The Vercel workspace uses its own Redis records. The existing ChatGPT Sites work
 
 ## Validate locally
 
-Run npm test, then node --test vercel-checks.mjs and node build-vercel.mjs. Serve the Vercel function with the Vercel development runtime when testing the hosted routing.
+Run npm install, npm run check:web, npm run build:web, and npm test. Run node --test vercel-checks.mjs to exercise the Vercel adapter. For UI development, start npm start on port 4187 in one terminal and npm run dev:web in another.
 
