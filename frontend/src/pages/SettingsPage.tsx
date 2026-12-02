@@ -1,4 +1,4 @@
-import {Accordion, ActionIcon, Alert, Badge, Button, Checkbox, FileButton, Group, MultiSelect, NumberInput, Paper, Select, Stack, Switch, Table, Tabs, Text, Textarea, TextInput, Title} from '@mantine/core';
+import {Accordion, ActionIcon, Alert, Badge, Button, Checkbox, FileButton, Group, Modal, MultiSelect, NumberInput, Paper, Select, Stack, Switch, Table, Tabs, Text, Textarea, TextInput, Title} from '@mantine/core';
 import {IconPlus, IconTrash} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
@@ -394,6 +394,15 @@ function DataTab() {
     },
   });
   const demo = useAction(() => post('/api/settings/demo'), {ok: 'Demo data loaded'});
+  const [clearOpen, setClearOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState('');
+  const clear = useAction(() => post('/api/settings/clear-workspace', {confirm: confirmText}), {
+    ok: 'Workspace cleared',
+    onDone: () => {
+      setClearOpen(false);
+      setConfirmText('');
+    },
+  });
   useEffect(() => () => undefined, []);
   return (
     <Stack>
@@ -468,6 +477,31 @@ function DataTab() {
         <Button mt="xs" variant="default" disabled={!can.manager || !!state?.has_data} loading={demo.isPending} onClick={() => demo.mutate(undefined)}>
           Load demo data
         </Button>
+      </Paper>
+      <Paper withBorder p="md">
+        <Title order={5} c="red">
+          Clear workspace
+        </Title>
+        <Text size="sm" c="dimmed">
+          Permanently removes every use case, team member, effort entry, action, dependency, report, report template, saved view and the audit history. Lifecycle stages, thresholds, roles, the reference architecture and custom field definitions are kept. Download a backup first if you need anything.
+        </Text>
+        <Button mt="xs" color="red" variant="light" disabled={!can.manager || !state?.has_data} onClick={() => setClearOpen(true)}>
+          Clear workspace…
+        </Button>
+        <Modal opened={clearOpen} onClose={() => { setClearOpen(false); setConfirmText(''); }} title="Clear the whole workspace?">
+          <Stack>
+            <Text size="sm">This cannot be undone. Type CLEAR to confirm.</Text>
+            <TextInput label="Confirmation" value={confirmText} onChange={(e) => setConfirmText(e.currentTarget.value)} autoComplete="off" />
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => { setClearOpen(false); setConfirmText(''); }}>
+                Cancel
+              </Button>
+              <Button color="red" disabled={confirmText !== 'CLEAR'} loading={clear.isPending} onClick={() => clear.mutate(undefined)}>
+                Clear everything
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
       </Paper>
     </Stack>
   );

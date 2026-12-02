@@ -58,6 +58,7 @@ export function PortfolioPage() {
   const [showNew, setShowNew] = useState(params.get('new') === '1');
   const [showImport, setShowImport] = useState(false);
   const [showBulk, setShowBulk] = useState(false);
+  const bulkDelete = useAction((ids: string[]) => post(`/api/use-cases/bulk-delete`, {ids}), {ok: (r) => `Deleted ${(r as {deleted: number}).deleted} use cases`, onDone: () => api.current?.deselectAll()});
   const [saveName, setSaveName] = useState<string | null>(null);
   const api = useRef<GridApi<PortfolioRow> | null>(null);
 
@@ -314,6 +315,9 @@ export function PortfolioPage() {
                 <Group gap="xs">
                   <Button size="compact-md" disabled={!can.contributor} onClick={() => setShowBulk(true)}>
                     Edit selected
+                  </Button>
+                  <Button size="compact-md" color="red" variant="light" disabled={!can.manager} loading={bulkDelete.isPending} leftSection={<IconTrash size={14} />} onClick={() => { if (window.confirm(`Delete ${selected.length} use case${selected.length === 1 ? '' : 's'}? This cannot be undone.`)) bulkDelete.mutate(selected); }}>
+                    Delete selected
                   </Button>
                   <Button size="compact-md" variant="default" onClick={() => api.current?.deselectAll()}>
                     Clear selection
