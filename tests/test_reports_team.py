@@ -24,6 +24,49 @@ def test_weekly_draft_has_cited_sections(demo):
     assert rep["refs"] and all(r.startswith(("use_cases", "dependencies", "effort")) for r in rep["refs"])
 
 
+def _case(client, name_part):
+    return next(r for r in client.get("/api/portfolio").json()["rows"] if name_part in r["name"])
+
+
+def test_use_case_scoped_report_only_cites_that_case(demo):
+    uc = _case(demo, "CRM document pipeline")
+    rep = draft(demo, use_case_id=uc["id"])
+    assert rep["scope"] == "use_case" and rep["use_case_id"] == uc["id"]
+    assert uc["name"] in rep["name"]
+    for ref in rep["refs"]:
+        assert ref in ("effort",) or ref == f"use_cases/{uc['id']}" or ref.startswith("dependencies/")
+    assert "## Status" in rep["body"] and "## Progress" in rep["body"]
+    other = _case(demo, "Predictive maintenance")
+    assert other["name"] not in rep["body"]
+
+
+def test_scoped_report_rejects_unknown_use_case_and_defaults_to_portfolio(demo):
+    assert demo.post("/api/reports/draft", json={"kind": "weekly", "use_case_id": "ghost"}).status_code == 404
+    assert draft(demo)["scope"] == "portfolio"
+
+
+def test_scoped_report_survives_use_case_deletion(demo):
+    uc = _case(demo, "Supplier risk")
+    rep = draft(demo, use_case_id=uc["id"])
+    assert demo.delete(f"/api/use-cases/{uc['id']}").status_code == 200
+    got = demo.get(f"/api/reports/{rep['id']}").json()
+    assert got["scope"] == "use_case" and got["use_case_id"] is None
+
+
+def test_scoped_report_uses_model_with_only_that_cases_sources(demo, caii, monkeypatch):
+    uc = _case(demo, "CRM document pipeline")
+    seen = {}
+
+    def handler(n, payload, request):
+        seen["prompt"] = json.dumps(payload["messages"])
+        return reply(json.dumps({"headline": "CRM status", "sections": [{"title": "Status", "lines": [{"text": "CRM is in build.", "source": f"use_cases/{uc['id']}"}]}]}))
+
+    install(monkeypatch, handler)
+    rep = draft(demo, use_case_id=uc["id"])
+    assert rep["mode"] == "Connected model"
+    assert "single use case" in seen["prompt"] and "Predictive maintenance" not in seen["prompt"]
+
+
 def test_report_edit_conflict_and_steerco_is_manager_only(demo, as_user):
     rep = draft(demo)
     ok = demo.put(f"/api/reports/{rep['id']}", json={"body": rep["body"] + "\n- Extra line {use_cases}", "expected_version": rep["version"]})

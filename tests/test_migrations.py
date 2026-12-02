@@ -18,7 +18,7 @@ def test_init_db_is_idempotent_and_versioned(db_reset):
     init_db()
     init_db()
     with engine.connect() as conn:
-        assert conn.exec_driver_sql("select version_num from alembic_version").scalar() == "0001"
+        assert conn.exec_driver_sql("select version_num from alembic_version").scalar() == "0002"
         assert conn.exec_driver_sql("select count(*) from lifecycle_stages").scalar() == 8
         assert conn.exec_driver_sql("select count(*) from workspace_meta").scalar() == 1
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog, Dependency, Report, Resource, UseCase, UseCaseState, WorkspaceMeta, new_id
+from app.models import ActionItem, AuditLog, ChecklistItem, Dependency, EffortEntry, Report, Resource, UseCase, UseCaseState, WorkspaceMeta, new_id
 from app.services.alerts import compute_alerts
 from app.services.lifecycle import build_health_context, suggest_health
 from app.services.metrics import effort_totals, kpi_trends, latest_steerco, pipeline_counts, steerco_delta, today_kpis, upcoming
@@ -22,8 +22,109 @@ def _window(start: date, end: date) -> tuple[datetime, datetime]:
     return datetime.combine(start, time.min, tzinfo=timezone.utc), datetime.combine(end, time.max, tzinfo=timezone.utc)
 
 
-def collect_facts(db: Session, start: date, end: date, kind: str = "weekly") -> list[dict]:
+def case_detail(db: Session, uc: UseCase, start: date, end: date, ctx=None, people: dict[str, str] | None = None) -> dict:
+    """Everything a status report says about one use case, as structured data."""
+    lo, hi = _window(start, end)
+    ctx = ctx or build_health_context(db, end)
+    people = people if people is not None else {r.id: r.name for r in db.query(Resource).all()}
+    health, reasons = suggest_health(uc, ctx)
+    items = db.query(ChecklistItem).filter(ChecklistItem.use_case_id == uc.id).all()
+    current = [i for i in items if i.stage == uc.stage]
+    highlights = [
+        e.what + (f" ({e.reason})" if e.reason else "")
+        for e in db.query(AuditLog).filter(AuditLog.at >= lo, AuditLog.at <= hi).order_by(AuditLog.at)
+        if uc.id in (e.use_case_ids or []) and e.what.startswith(STAGE_EVENTS)
+    ]
+    actions = db.query(ActionItem).filter(ActionItem.use_case_id == uc.id).order_by(ActionItem.due.is_(None), ActionItem.due).all()
+    open_actions = [
+        {"name": a.name, "state": a.state, "owner": people.get(a.owner_id or "", ""), "due": a.due.isoformat() if a.due else "", "overdue": bool(a.due and a.due < end)}
+        for a in actions
+        if a.state not in ("Done", "Not applicable")
+    ]
+    deps = [
+        {"id": d.id, "name": d.name, "status": d.status, "owner": people.get(d.owner_id or "", ""), "next_action": d.next_action}
+        for d in db.query(Dependency).filter(Dependency.status != "Closed").order_by(Dependency.opened_at)
+        if uc.id in (d.use_case_ids or [])
+    ]
+    effort = db.query(EffortEntry).filter(EffortEntry.use_case_id == uc.id, EffortEntry.opening.is_(False)).all()
+    return {
+        "id": uc.id,
+        "name": uc.name,
+        "summary": uc.summary,
+        "stage": uc.stage,
+        "state": uc.state,
+        "health": uc.health,
+        "suggested_health": health,
+        "health_reasons": reasons,
+        "priority": uc.priority,
+        "owner": people.get(uc.owner_id or "", ""),
+        "sponsor": uc.sponsor,
+        "target_date": uc.target_date.isoformat() if uc.target_date else "",
+        "date_type": uc.date_type,
+        "next_milestone": uc.next_milestone,
+        "progress_done": sum(1 for i in items if i.status in ("Done", "N/A")),
+        "progress_total": len(items),
+        "stage_open_steps": [i.title for i in current if i.status == "Open"],
+        "highlights": highlights,
+        "open_actions": open_actions,
+        "completed_actions": sum(1 for a in actions if a.state == "Done"),
+        "dependencies": deps,
+        "effort_actual": round(sum(e.days for e in effort if e.kind == "Actual"), 1),
+        "effort_planned": round(sum(e.days for e in effort if e.kind == "Planned"), 1),
+        "effort_actual_in_period": round(sum(e.days for e in effort if e.kind == "Actual" and start <= e.week <= end), 1),
+    }
+
+
+def portfolio_details(db: Session, start: date, end: date) -> list[dict]:
+    ctx = build_health_context(db, end)
+    people = {r.id: r.name for r in db.query(Resource).all()}
+    cases = db.query(UseCase).filter(UseCase.state != UseCaseState.Rejected.value).order_by(UseCase.rank.is_(None), UseCase.rank, UseCase.name).all()
+    return [case_detail(db, c, start, end, ctx, people) for c in cases]
+
+
+def case_facts(db: Session, uc: UseCase, start: date, end: date) -> list[dict]:
+    d = case_detail(db, uc, start, end)
+    src = f"use_cases/{uc.id}"
+    facts: list[dict] = []
+    status = f"{d['name']} is in {d['stage']} and {d['health'].lower()}"
+    if d["state"] != "Active":
+        status += f" ({d['state'].lower()})"
+    if d["owner"]:
+        status += f", led by {d['owner']}"
+    if d["target_date"]:
+        status += f", {d['date_type'].lower()} {d['target_date']}"
+    facts.append({"section": "Status", "source": src, "text": status + "."})
+    if d["next_milestone"]:
+        facts.append({"section": "Status", "source": src, "text": f"Next milestone: {d['next_milestone'].rstrip('.')}."})
+    if d["progress_total"]:
+        facts.append({"section": "Progress", "source": src, "text": f"{d['progress_done']} of {d['progress_total']} checklist steps are complete."})
+    for step in d["stage_open_steps"][:5]:
+        facts.append({"section": "Progress", "source": src, "text": f"Open step in {d['stage']}: {step}."})
+    for h in d["highlights"]:
+        facts.append({"section": "Highlights", "source": src, "text": h.rstrip(".") + "."})
+    for a in d["open_actions"][:8]:
+        who = f", {a['owner']}" if a["owner"] else ""
+        due = f", due {a['due']}" if a["due"] else ""
+        late = " (overdue)" if a["overdue"] else ""
+        facts.append({"section": "Actions", "source": src, "text": f"{a['name']} ({a['state'].lower()}{who}{due}){late}."})
+    if d["suggested_health"] != d["health"] and d["health_reasons"]:
+        facts.append({"section": "Risks and dependencies", "source": src, "text": f"Health looks {d['suggested_health'].lower()}: {'; '.join(d['health_reasons'][:3])}."})
+    for dep in d["dependencies"]:
+        who = dep["owner"] or "no owner"
+        facts.append({"section": "Risks and dependencies", "source": f"dependencies/{dep['id']}", "text": f"{dep['name']} ({dep['status'].lower()}, {who})" + (f": {dep['next_action']}" if dep["next_action"] else "") + "."})
+    facts.append(
+        {"section": "Resources", "source": "effort", "text": f"{d['effort_actual']:g} person-days used in total ({d['effort_actual_in_period']:g} in this period), {d['effort_planned']:g} planned."}
+    )
+    return facts
+
+
+def collect_facts(db: Session, start: date, end: date, kind: str = "weekly", use_case_id: str | None = None) -> list[dict]:
     """Every fact has a section, text and a citable source (record path)."""
+    if use_case_id:
+        uc = db.get(UseCase, use_case_id)
+        if not uc:
+            raise ValueError("Use case not found")
+        return case_facts(db, uc, start, end)
     facts: list[dict] = []
     lo, hi = _window(start, end)
     ctx = build_health_context(db, end)
@@ -121,21 +222,38 @@ def references(body: str) -> list[str]:
     return list(dict.fromkeys(CITATION.findall(body)))
 
 
-def create_report(db: Session, start: date, end: date, kind: str, structure: dict, name: str | None = None) -> Report:
+def create_report(db: Session, start: date, end: date, kind: str, structure: dict, name: str | None = None, use_case_id: str | None = None) -> Report:
     body = structure_to_body(structure)
     label = "SteerCo pack" if kind == "steerco" else "Weekly status"
-    report = Report(id=new_id(), name=name or f"{label} {start.isoformat()} to {end.isoformat()}", start=start, end=end, status="Draft", kind=kind, body=body, refs=references(body), data={"headline": structure["headline"]})
+    default_name = f"{label} {start.isoformat()} to {end.isoformat()}"
+    if use_case_id:
+        uc = db.get(UseCase, use_case_id)
+        if uc:
+            default_name = f"{label}: {uc.name}, {start.isoformat()} to {end.isoformat()}"
+    report = Report(
+        id=new_id(),
+        name=(name or default_name)[:256],
+        start=start,
+        end=end,
+        status="Draft",
+        kind=kind,
+        body=body,
+        refs=references(body),
+        data={"headline": structure["headline"]},
+        scope="use_case" if use_case_id else "portfolio",
+        use_case_id=use_case_id,
+    )
     db.add(report)
     db.commit()
     return report
 
 
-def draft_report(db: Session, start: date, end: date, kind: str = "weekly", structure: dict | None = None) -> Report:
+def draft_report(db: Session, start: date, end: date, kind: str = "weekly", structure: dict | None = None, use_case_id: str | None = None) -> Report:
     if structure is None:
-        facts = collect_facts(db, start, end, kind)
+        facts = collect_facts(db, start, end, kind, use_case_id)
         headline = "SteerCo pack" if kind == "steerco" else "Weekly status"
         structure = local_structure(facts, f"{headline}: {start.isoformat()} to {end.isoformat()}")
-    return create_report(db, start, end, kind, structure)
+    return create_report(db, start, end, kind, structure, use_case_id=use_case_id)
 
 
 def digest_context(db: Session) -> dict:

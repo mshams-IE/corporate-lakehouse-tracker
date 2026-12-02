@@ -34,7 +34,18 @@ STATUSES = ("Draft", "Reviewed", "SteerCo")
 
 
 def report_dict(r: Report, full: bool = True) -> dict:
-    out = {"id": r.id, "name": r.name, "kind": r.kind, "start": r.start.isoformat(), "end": r.end.isoformat(), "status": r.status, "version": r.version, "created_at": r.created_at.isoformat()}
+    out = {
+        "id": r.id,
+        "name": r.name,
+        "kind": r.kind,
+        "scope": r.scope,
+        "use_case_id": r.use_case_id,
+        "start": r.start.isoformat(),
+        "end": r.end.isoformat(),
+        "status": r.status,
+        "version": r.version,
+        "created_at": r.created_at.isoformat(),
+    }
     if full:
         out.update(body=r.body, refs=r.refs, data=r.data)
     return out
@@ -63,6 +74,7 @@ class DraftIn(BaseModel):
     start: date | None = None
     end: date | None = None
     use_ai: bool = True
+    use_case_id: str | None = None
 
 
 @router.post("/reports/draft")
@@ -71,19 +83,25 @@ async def draft(body: DraftIn, user: CurrentUser = Depends(contributor), db: Ses
     start = body.start or end - timedelta(days=7 if body.kind == "weekly" else 28)
     if start > end:
         raise HTTPException(400, "The start date is after the end date")
-    facts = collect_facts(db, start, end, body.kind)
+    subject = None
+    if body.use_case_id:
+        uc = db.get(UseCase, body.use_case_id)
+        if not uc:
+            raise HTTPException(404, "Use case not found")
+        subject = uc.name
+    facts = collect_facts(db, start, end, body.kind, body.use_case_id)
     label = "SteerCo pack" if body.kind == "steerco" else "Weekly status"
-    headline = f"{label}: {start.isoformat()} to {end.isoformat()}"
+    headline = f"{label}: {subject + ', ' if subject else ''}{start.isoformat()} to {end.isoformat()}"
     structure = local_structure(facts, headline)
     mode, note = "Workspace records", ""
     if body.use_ai and connection_info()["configured"]:
         try:
-            out = await tasks.write_report(body.kind, facts, f"{start.isoformat()} to {end.isoformat()}")
+            out = await tasks.write_report(body.kind, facts, f"{start.isoformat()} to {end.isoformat()}", subject)
             structure = {"headline": out.headline or headline, "sections": [{"title": s.title, "lines": [{"text": l.text, "source": l.source} for l in s.lines]} for s in out.sections]}
             mode = "Connected model"
         except InferenceError as exc:
             note = f"Model unavailable ({exc}). Drafted from workspace records instead."
-    report = create_report(db, start, end, body.kind, structure)
+    report = create_report(db, start, end, body.kind, structure, use_case_id=body.use_case_id)
     log_change(db, user.username, f"Drafted {label.lower()} '{report.name}'", [], use_case_ids=[])
     db.commit()
     return {**report_dict(report), "mode": mode, "note": note}

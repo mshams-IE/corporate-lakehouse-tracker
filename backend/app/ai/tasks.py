@@ -134,7 +134,7 @@ class ReportOut(BaseModel):
     sections: list[ReportSection] = Field(min_length=1, max_length=8)
 
 
-async def write_report(kind: str, facts: list[dict], period: str) -> ReportOut:
+async def write_report(kind: str, facts: list[dict], period: str, subject: str | None = None) -> ReportOut:
     allowed = {f["source"] for f in facts}
 
     def check(out: ReportOut) -> None:
@@ -144,6 +144,8 @@ async def write_report(kind: str, facts: list[dict], period: str) -> ReportOut:
                     raise ValueError(f"source '{line.source}' is not a supplied source")
 
     label = "weekly status update" if kind == "weekly" else "SteerCo pack outline (changes since the last reviewed SteerCo first)"
+    if subject:
+        label += f" about the single use case '{subject}' only"
     return await complete_json(
         [
             {

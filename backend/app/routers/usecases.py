@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, contributor, manager
 from app.database import get_db
-from app.models import ActionItem, ChecklistItem, CustomFieldDef, Dependency, EffortEntry, PortfolioView, Resource, UseCase, new_id
+from app.models import ActionItem, ChecklistItem, CustomFieldDef, Dependency, EffortEntry, PortfolioView, Report, Resource, UseCase, new_id
 from app.services import records
 from app.services.alerts import health_suggestions
 from app.services.audit import log_change
@@ -132,6 +132,8 @@ def delete_use_case(case_id: str, user: CurrentUser = Depends(manager), db: Sess
             dep.use_case_ids = [i for i in dep.use_case_ids if i != case_id]
     for e in db.query(EffortEntry).filter(EffortEntry.use_case_id == case_id):
         e.use_case_id = None
+    for r in db.query(Report).filter(Report.use_case_id == case_id):
+        r.use_case_id = None
     db.delete(uc)
     log_change(db, user.username, f"Deleted use case {name}", [{"path": f"use_cases/{case_id}", "before": name, "after": None}], use_case_ids=[case_id])
     db.commit()
