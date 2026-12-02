@@ -1,0 +1,70 @@
+name: Corporate Lakehouse Command Center
+description: |
+  AI-powered use case lifecycle tracker for platform managers on Cloudera AI Workbench.
+  Tracks intake through live delivery, proactive alerts, Copilot, Excel import, and weekly SteerCo reporting.
+author: Aramco COE
+specification_version: 1.0
+prototype_version: 2.0.0
+date: "2026-12-02"
+
+environment_variables:
+  CAII_BASE_URL:
+    default: ""
+    description: Cloudera AI Inference endpoint base URL ending in /v1
+  CAII_MODEL:
+    default: ""
+    description: Model name from the endpoint details page
+  TRACKER_MANAGERS:
+    default: ""
+    required: true
+    description: Comma-separated Workbench usernames with manager rights
+  TRACKER_DATA_DIR:
+    default: "data"
+    description: Directory for SQLite database and report outbox
+  CDP_TOKEN:
+    default: ""
+    description: Optional CDP token for local dev when /tmp/jwt is unavailable
+
+runtimes:
+  - editor: Workbench
+    kernel: Python 3
+    edition: Standard
+
+tasks:
+  - type: create_job
+    name: Install dependencies
+    entity_label: install_deps
+    script: cml/install_deps.py
+    kernel: python3
+    cpu: 1
+    memory: 2
+    short_summary: Install Python dependencies for the command center.
+  - type: run_job
+    entity_label: install_deps
+    short_summary: Run dependency installation.
+  - type: create_job
+    name: Initialize database
+    entity_label: init_db
+    script: cml/init_db.py
+    kernel: python3
+    cpu: 1
+    memory: 1
+    short_summary: Create SQLite schema and lifecycle defaults.
+  - type: run_job
+    entity_label: init_db
+  - type: create_job
+    name: Weekly digest
+    entity_label: weekly_digest
+    script: cml/deliver_digest.py
+    kernel: python3
+    cpu: 1
+    memory: 2
+    short_summary: Write HTML/XLSX digest to reports/outbox (schedule in Jobs UI).
+  - type: start_application
+    name: Use Case Command Center
+    subdomain: usecases
+    script: cml/start_app.py
+    kernel: python3
+    cpu: 2
+    memory: 4
+    short_summary: Launch the web application on CDSW_APP_PORT.
