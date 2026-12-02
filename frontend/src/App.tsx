@@ -1,8 +1,10 @@
 import {ActionIcon, AppShell, Badge, Burger, Group, Image, NavLink, Text, Tooltip} from '@mantine/core';
 import {useDisclosure} from '@mantine/hooks';
 import {Spotlight, spotlight, type SpotlightActionData} from '@mantine/spotlight';
-import {IconBulb, IconFileAnalytics, IconLayoutKanban, IconRobot, IconSearch, IconSettings, IconSunHigh, IconUsers} from '@tabler/icons-react';
+import {IconBulb, IconFileAnalytics, IconLayoutKanban, IconSearch, IconSettings, IconSunHigh, IconUsers} from '@tabler/icons-react';
 import {Route, Routes, useLocation, useNavigate} from 'react-router-dom';
+import {ColorSchemeToggle} from './components/ColorSchemeToggle';
+import {CopilotAvatar} from './components/CopilotAvatar';
 import {CopilotDrawer} from './components/CopilotDrawer';
 import {ErrorBox} from './components/ui';
 import {useCopilot} from './lib/copilot';
@@ -34,7 +36,7 @@ export function App() {
 
   const actions: SpotlightActionData[] = [
     ...nav.map((n) => ({id: `nav-${n.to}`, label: `Go to ${n.label}`, onClick: () => navigate(n.to)})),
-    {id: 'copilot', label: 'Ask Copilot', description: 'Questions, changes and meeting notes', onClick: () => copilot.open('ask')},
+    {id: 'monjez', label: 'Ask منجز Monjez', description: 'Questions, changes and meeting notes', onClick: () => copilot.open('ask')},
     {id: 'notes', label: 'Update from meeting notes', onClick: () => copilot.open('notes')},
     ...(portfolio.data?.rows ?? []).map((r) => ({id: `uc-${r.id}`, label: r.name, description: `${r.stage} · ${r.health}`, onClick: () => navigate(`/use-cases/${r.id}`)})),
   ];
@@ -43,12 +45,12 @@ export function App() {
   return (
     <>
       <Spotlight actions={actions} searchProps={{placeholder: 'Search use cases and actions…', leftSection: <IconSearch size={16} />}} shortcut={['mod + K']} highlightQuery nothingFound="Nothing found" />
-      <AppShell header={{height: 60}} navbar={{width: 230, breakpoint: 'sm', collapsed: {mobile: !opened}}} padding="md">
-        <AppShell.Header>
+      <AppShell header={{height: 64}} navbar={{width: 230, breakpoint: 'sm', collapsed: {mobile: !opened}}} padding="md">
+        <AppShell.Header className="app-shell-header">
           <Group h="100%" px="md" justify="space-between" wrap="nowrap">
             <Group gap="sm" wrap="nowrap">
               <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-              <Image src="/cloudera.png" h={26} w="auto" alt="Cloudera" />
+              <Image src="/aramco-logo.webp" h={28} w="auto" alt="Aramco" />
               <div>
                 <Text fw={650} lh={1.1}>
                   Use Case Command Center
@@ -59,6 +61,13 @@ export function App() {
               </div>
             </Group>
             <Group gap="xs" wrap="nowrap">
+              <div className="powered-by-cloudera" title="Powered by Cloudera">
+                <Text span visibleFrom="md">
+                  Powered by
+                </Text>
+                <Image src="/cloudera-mark.svg" h={16} w="auto" alt="Cloudera" />
+              </div>
+              <ColorSchemeToggle />
               <Tooltip label="Search (Ctrl/Cmd + K)">
                 <ActionIcon variant="default" aria-label="Search" onClick={() => spotlight.open()}>
                   <IconSearch size={16} />
@@ -66,7 +75,7 @@ export function App() {
               </Tooltip>
               {info && (
                 <Tooltip label={info.ai.configured ? `Model: ${info.ai.model}` : 'Set CAII_BASE_URL and CAII_MODEL to enable AI'}>
-                  <Badge color={info.ai.configured ? 'teal' : 'gray'} variant="light">
+                  <Badge data-ai-badge={info.ai.configured || undefined} color={info.ai.configured ? 'orange' : 'gray'} variant="light">
                     {info.ai.configured ? 'AI connected' : 'AI off'}
                   </Badge>
                 </Tooltip>
@@ -86,7 +95,11 @@ export function App() {
             <NavLink
               key={item.to}
               label={item.label}
-              leftSection={<item.icon size={18} />}
+              leftSection={
+                <span data-nav-icon>
+                  <item.icon size={18} />
+                </span>
+              }
               active={item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to)}
               onClick={() => {
                 navigate(item.to);
@@ -94,7 +107,14 @@ export function App() {
               }}
             />
           ))}
-          <NavLink label="Copilot" leftSection={<IconRobot size={18} />} mt="auto" onClick={() => copilot.open('ask')} />
+          <NavLink
+            className="nav-monjez"
+            label="منجز"
+            description="Monjez · portfolio copilot"
+            leftSection={<CopilotAvatar phase={copilot.phase} size={22} />}
+            mt="auto"
+            onClick={() => copilot.open('ask')}
+          />
         </AppShell.Navbar>
         <AppShell.Main>
           {state.error && <ErrorBox error={state.error} title="Cannot open the workspace" />}
@@ -114,4 +134,3 @@ export function App() {
     </>
   );
 }
-

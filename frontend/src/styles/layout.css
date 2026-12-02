@@ -1,0 +1,109 @@
+:root {
+  --cc-surface: #f4f8f6;
+  --cc-surface-elevated: #ffffff;
+  --cc-border-subtle: rgba(8, 117, 99, 0.12);
+  --cc-shell-accent: linear-gradient(90deg, #087563 0%, #06453f 55%, transparent 100%);
+  --cc-nav-active-bg: rgba(8, 117, 99, 0.1);
+  --cloudera-orange: #ff5500;
+}
+
+[data-mantine-color-scheme='dark'] {
+  --cc-surface: #0b1419;
+  --cc-surface-elevated: #121c22;
+  --cc-border-subtle: rgba(116, 201, 176, 0.15);
+  --cc-nav-active-bg: rgba(8, 117, 99, 0.22);
+}
+
+body {
+  background: var(--cc-surface);
+}
+
+.ag-theme-quartz {
+  --ag-header-background-color: var(--cc-surface-elevated);
+  --ag-header-foreground-color: #102f38;
+  --ag-selected-row-background-color: rgba(8, 117, 99, 0.1);
+  --ag-font-family: Inter, 'Segoe UI', system-ui, Arial, sans-serif;
+  --ag-background-color: var(--cc-surface-elevated);
+}
+
+[data-mantine-color-scheme='dark'] .ag-theme-quartz {
+  --ag-header-foreground-color: #c5e9de;
+  --ag-background-color: var(--cc-surface-elevated);
+}
+
+.app-shell-header {
+  border-bottom: 1px solid var(--cc-border-subtle);
+  background: var(--cc-surface-elevated);
+  position: relative;
+}
+
+.app-shell-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--cc-shell-accent);
+}
+
+.board-column {
+  min-width: 250px;
+  width: 250px;
+  background: #e9f1ee;
+  border-radius: 10px;
+  padding: 8px;
+  flex: 0 0 auto;
+}
+
+[data-mantine-color-scheme='dark'] .board-column {
+  background: #152028;
+}
+
+.board-column[data-over='true'] {
+  outline: 2px dashed #087563;
+  background: #dcece6;
+}
+
+.cite {
+  font-weight: 600;
+}
+
+.report-editor textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.heat-cell {
+  cursor: pointer;
+  text-align: center;
+  font-size: 12px;
+  border-radius: 4px;
+  min-width: 52px;
+  padding: 6px 2px;
+}
+
+.react-flow__node-component {
+  font-size: 12px;
+}
+
+.powered-by-cloudera {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+}
+
+.powered-by-cloudera img,
+.powered-by-cloudera svg {
+  height: 16px;
+  width: auto;
+}
+
+.mono-status {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

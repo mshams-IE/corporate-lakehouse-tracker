@@ -14,7 +14,7 @@ Lifecycle: Intake, Qualify, Scope, Discover, Design, Build, Deploy, Live, plus O
 | **Team and capacity** | Weekly heat map, effort entries, capacity-aware replanning with preview and apply. |
 | **Insights** | AI analysis of delivery risk, sequence and capacity, and reusable data products. Every finding links to its use cases. |
 | **Reports** | Weekly status and SteerCo packs for the whole portfolio or for one use case, drafted from live data, editable, exported to PowerPoint, Excel or HTML, as a full pack with a slide or sheet per use case, or into your own PowerPoint or Excel template. Includes a "since last SteerCo" comparison. |
-| **Copilot** (`Ctrl/Cmd+K`) | Streaming answers grounded in your data, plain-language changes with a reviewable preview, and update-from-meeting-notes with an approval queue. |
+| **منجز · Monjez** (`Ctrl/Cmd+K`) | Portfolio copilot: streaming answers grounded in your data, plain-language changes with a reviewable preview, and update-from-meeting-notes with an approval queue. |
 | **Settings** | Lifecycle editors, alert thresholds, people and roles, custom fields, reference architecture, legacy import, backup download. |
 
 Everything works without a model (rules-based fallbacks, labelled as such). With a model configured, AI output is validated against your records before it is shown or saved.
@@ -77,6 +77,17 @@ Every write requires the `X-Tracker-Write: 1` header and a same-origin `Origin`,
 The app reads the Workbench JWT from `/tmp/jwt` on every call, so token rotation is picked up. For local development set `CDP_TOKEN`. Structured output uses JSON schema and falls back to guided JSON and then plain parsing. Requests are limited by `CAII_MAX_CONCURRENCY` (default 4) with backoff on 429 and 503. Settings, General has a connection test.
 
 Some CAI/Nemotron endpoints return an empty string `content` and put the answer in `content` part arrays or `reasoning_content`; the client normalizes those shapes before the connection test or Copilot runs.
+
+## UI (Workbench)
+
+The web UI ships as static assets under `backend/app/static/` (built from `frontend/`). **Phase 1** adds:
+
+- **Light default + dark toggle** in the header (saved in browser `localStorage`).
+- **Aramco COE** branding in the shell with **Powered by Cloudera** (orange mark on AI-only surfaces such as منجز Monjez, AI briefs, and AI badges).
+- **Today** hero brief animation and staggered KPI cards (respects `prefers-reduced-motion`).
+- **منجز Monjez** copilot drawer with a robotic persona and phase-aware status (idle / thinking / streaming / error).
+
+After UI changes: `npm run build --prefix frontend` and commit `backend/app/static/`. The production bundle includes `framer-motion` for subtle motion (~tens of KB gzip added to the main chunk).
 
 ## Local development
 

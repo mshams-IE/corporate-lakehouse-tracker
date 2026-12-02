@@ -1,6 +1,7 @@
 import {Alert, Anchor, Badge, Button, Card, Grid, Group, Paper, SimpleGrid, Stack, Text, Title} from '@mantine/core';
 import {IconSparkles} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
+import {motion} from 'framer-motion';
 import {Link, useNavigate} from 'react-router-dom';
 import {get, post} from '../api';
 import {Chart, palette, Sparkline} from '../components/Chart';
@@ -8,6 +9,9 @@ import {AlertCard} from '../components/QuickFix';
 import {CitedText, EmptyState, ErrorBox, Loading, ModeTag, PageHeader, SourceLink} from '../components/ui';
 import {ago, fmtDate, signed} from '../lib/format';
 import {useAction, useAppState, useCan} from '../lib/hooks';
+import {motionDuration, motionStagger, useReducedMotion} from '../lib/motion';
+import {clouderaOrange, lakehouse} from '../theme/tokens';
+import type {ReactNode} from 'react';
 import type {TodayData} from '../types';
 
 function Kpi({label, value, delta, series, invert, onClick}: {label: string; value: string | number; delta?: number | string; series?: number[]; invert?: boolean; onClick?: () => void}) {
@@ -31,10 +35,20 @@ function Kpi({label, value, delta, series, invert, onClick}: {label: string; val
   );
 }
 
+function Staggered({index, reduced, children}: {index: number; reduced: boolean; children: ReactNode}) {
+  if (reduced) return children;
+  return (
+    <motion.div initial={{opacity: 0, y: 8}} animate={{opacity: 1, y: 0}} transition={{duration: motionDuration, delay: index * motionStagger, ease: 'easeOut'}}>
+      {children}
+    </motion.div>
+  );
+}
+
 export function TodayPage() {
   const navigate = useNavigate();
   const can = useCan();
   const state = useAppState();
+  const reduced = useReducedMotion();
   const {data, error, isLoading} = useQuery({queryKey: ['today'], queryFn: () => get<TodayData>('/api/today')});
   const generate = useAction(() => post('/api/today/brief'), {ok: 'Brief refreshed'});
 
@@ -69,17 +83,37 @@ export function TodayPage() {
   const funnel = Object.entries(k.pipeline).filter(([name, n]) => n > 0 || !['On hold', 'Rejected'].includes(name));
   const stageNames = funnel.map(([name]) => name);
 
+  const kpiItems = [
+    {label: 'Active', value: k.active, delta: d.active, series: s.map((x) => x.active), onClick: () => navigate('/portfolio')},
+    {label: 'At risk or blocked', value: k.at_risk, delta: d.at_risk, series: s.map((x) => x.at_risk), onClick: () => navigate('/portfolio?health=risk')},
+    {label: 'Overdue actions', value: k.overdue_actions, series: s.map((x) => x.overdue_actions)},
+    {label: 'Open dependencies', value: k.open_dependencies, delta: d.open_dependencies, series: s.map((x) => x.open_dependencies)},
+    {label: 'Person-days left', value: Math.round(k.effort.balance), delta: d.balance, series: s.map((x) => x.balance), invert: true, onClick: () => navigate('/team')},
+  ] as const;
+
   return (
     <>
       <PageHeader title="Today" subtitle={`${fmtDate(data.today)} · ${k.active} active use cases`} actions={<Button variant="light" onClick={() => navigate('/portfolio')}>Open portfolio</Button>} />
-      <Card withBorder radius="md" p="md" mb="md" style={{borderLeft: '4px solid #087563'}}>
+      <motion.div initial={reduced ? false : {opacity: 0, y: 10}} animate={reduced ? undefined : {opacity: 1, y: 0}} transition={{duration: motionDuration, ease: 'easeOut'}}>
+      <Card
+        withBorder
+        radius="md"
+        p="md"
+        mb="md"
+        className={`ai-brief-panel${fromModel ? ' ai-brief-panel--live' : ''}`}
+        style={{borderLeft: `4px solid ${fromModel ? clouderaOrange : lakehouse[6]}`}}
+      >
         <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Stack gap={6}>
             <Group gap="xs">
-              <IconSparkles size={18} color="#087563" />
+              <IconSparkles size={18} color={fromModel ? clouderaOrange : lakehouse[6]} />
               <Title order={4}>{brief.headline}</Title>
               <ModeTag mode={fromModel ? 'Connected model' : 'Workspace records'} />
-              {data.brief?.stale && <Badge color="yellow" variant="light">Out of date</Badge>}
+              {data.brief?.stale && (
+                <Badge color="yellow" variant="light">
+                  Out of date
+                </Badge>
+              )}
             </Group>
             {brief.lines.map((l, i) => (
               <Group key={i} gap={6} wrap="nowrap" align="flex-start">
@@ -95,7 +129,7 @@ export function TodayPage() {
               </Text>
             )}
           </Stack>
-          <Button leftSection={<IconSparkles size={16} />} variant="light" loading={generate.isPending} disabled={!data.ai.configured || !can.contributor} onClick={() => generate.mutate(undefined)}>
+          <Button leftSection={<IconSparkles size={16} />} color="orange" variant="light" loading={generate.isPending} disabled={!data.ai.configured || !can.contributor} onClick={() => generate.mutate(undefined)}>
             {fromModel ? 'Refresh brief' : 'Write with AI'}
           </Button>
         </Group>
@@ -105,13 +139,14 @@ export function TodayPage() {
           </Text>
         )}
       </Card>
+      </motion.div>
 
       <SimpleGrid cols={{base: 2, md: 5}} mb="md">
-        <Kpi label="Active" value={k.active} delta={d.active} series={s.map((x) => x.active)} onClick={() => navigate('/portfolio')} />
-        <Kpi label="At risk or blocked" value={k.at_risk} delta={d.at_risk} series={s.map((x) => x.at_risk)} onClick={() => navigate('/portfolio?health=risk')} />
-        <Kpi label="Overdue actions" value={k.overdue_actions} series={s.map((x) => x.overdue_actions)} />
-        <Kpi label="Open dependencies" value={k.open_dependencies} delta={d.open_dependencies} series={s.map((x) => x.open_dependencies)} />
-        <Kpi label="Person-days left" value={Math.round(k.effort.balance)} delta={d.balance} series={s.map((x) => x.balance)} invert onClick={() => navigate('/team')} />
+        {kpiItems.map((item, index) => (
+          <Staggered key={item.label} index={index} reduced={reduced}>
+            <Kpi {...item} />
+          </Staggered>
+        ))}
       </SimpleGrid>
 
       <Grid>
@@ -143,7 +178,7 @@ export function TodayPage() {
               height={Math.max(220, stageNames.length * 28)}
               onEvents={{click: (p: {name: string}) => navigate(`/portfolio?stage=${encodeURIComponent(p.name)}`)}}
               option={{
-                animation: false,
+                animation: !reduced,
                 grid: {left: 80, right: 24, top: 8, bottom: 8},
                 xAxis: {type: 'value', show: false},
                 yAxis: {type: 'category', inverse: true, data: stageNames, axisLine: {show: false}, axisTick: {show: false}},

@@ -77,11 +77,11 @@ test('New use case from pasted email creates a record', async ({page, request}) 
   expect(names.some((n) => n.includes('Supplier risk'))).toBeTruthy();
 });
 
-test('Copilot previews and applies a stage move', async ({page, request}) => {
+test('Monjez previews and applies a stage move', async ({page, request}) => {
   const {rows} = await portfolio(request);
   const uc = rows.find((r) => r.stage === 'Design')!;
   await page.goto('/');
-  await page.getByRole('navigation').getByText('Copilot').click();
+  await page.getByRole('navigation').getByText('منجز', {exact: true}).click();
   await page.getByRole('tab', {name: 'Make changes'}).click();
   await page.getByPlaceholder(/For example/).fill(`set ${uc.name} priority to Low`);
   await page.getByRole('button', {name: 'Preview changes'}).click();

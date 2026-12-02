@@ -1,0 +1,91 @@
+.ai-brief-panel {
+  position: relative;
+}
+
+.ai-brief-panel--live::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1px solid transparent;
+  background: linear-gradient(120deg, rgba(255, 85, 0, 0.5), rgba(8, 117, 99, 0.4), rgba(255, 85, 0, 0.3)) border-box;
+  mask:
+    linear-gradient(#fff 0 0) padding-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: brief-border-shift 4s ease-in-out infinite;
+}
+
+@keyframes brief-border-shift {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes copilot-antenna-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes copilot-eye-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px var(--copilot-led, #ff5500));
+  }
+  50% {
+    filter: drop-shadow(0 0 6px var(--copilot-led, #ff5500));
+  }
+}
+
+.copilot-avatar--thinking .copilot-antenna {
+  animation: copilot-antenna-pulse 2s ease-in-out infinite;
+}
+
+.copilot-avatar--streaming .copilot-eye,
+.copilot-avatar--thinking .copilot-eye {
+  animation: copilot-eye-glow 2s ease-in-out infinite;
+}
+
+.copilot-avatar--error .copilot-frame {
+  stroke: #e03131;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-brief-panel--live::after,
+  .copilot-avatar--thinking .copilot-antenna,
+  .copilot-avatar--streaming .copilot-eye,
+  .copilot-avatar--thinking .copilot-eye {
+    animation: none;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, transparent, rgba(8, 117, 99, 0.08), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+  }
+}
