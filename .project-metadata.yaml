@@ -2,10 +2,11 @@ name: AI Use Case Command Center
 description: |
   AI-powered use case lifecycle tracker for platform managers on Cloudera AI Workbench.
   Tracks intake through live delivery, proactive alerts, Copilot, Excel import, and weekly SteerCo reporting.
-  Access follows Workbench authentication; set TRACKER_MANAGERS to the usernames who manage the portfolio.
+  On Launch Project, this AMP installs dependencies, migrates the database, and starts the web app automatically.
+  In the configure step, set TRACKER_MANAGERS to your Workbench username (comma-separated managers). Optional: CAII_BASE_URL and CAII_MODEL for AI features.
 author: Aramco COE
 specification_version: 1.0
-prototype_version: 2.1.0
+prototype_version: 2.2.0
 date: "2026-12-02"
 
 environment_variables:
@@ -18,13 +19,19 @@ environment_variables:
   TRACKER_MANAGERS:
     default: ""
     required: true
-    description: Comma-separated Workbench usernames with manager rights
+    description: Comma-separated Workbench usernames who are Managers (include yourself)
   TRACKER_DATA_DIR:
     default: "data"
     description: Directory for SQLite database and report outbox
+  CAII_EMBED_BASE_URL:
+    default: ""
+    description: Optional embedding endpoint for duplicate detection
+  CAII_EMBED_MODEL:
+    default: ""
+    description: Optional embedding model name
   CDP_TOKEN:
     default: ""
-    description: Optional CDP token for local dev when /tmp/jwt is unavailable
+    description: Optional; Workbench normally supplies /tmp/jwt instead
 
 runtimes:
   - editor: JupyterLab
@@ -33,40 +40,32 @@ runtimes:
 
 tasks:
   - type: create_job
-    name: Install dependencies
-    entity_label: install_deps
-    script: cml/install_deps.py
+    name: Bootstrap Command Center
+    entity_label: bootstrap
+    script: cml/bootstrap_amp.py
     kernel: python3
-    cpu: 1
+    cpu: 2
     memory: 2
-    short_summary: Install Python dependencies for the command center.
+    short_summary: Install Python packages and prepare the database.
+    long_summary: |
+      Installs requirements.txt, checks that the pre-built UI exists under backend/app/static,
+      then runs Alembic migrations and seeds lifecycle defaults. No npm build is required on Workbench.
+
   - type: run_job
-    entity_label: install_deps
-    short_summary: Run dependency installation.
-  - type: create_job
-    name: Initialize database
-    entity_label: init_db
-    script: cml/init_db.py
-    kernel: python3
-    cpu: 1
-    memory: 1
-    short_summary: Apply database migrations and seed lifecycle defaults.
-  - type: run_job
-    entity_label: init_db
-  - type: create_job
-    name: Weekly digest delivery
-    entity_label: weekly_digest
-    script: cml/deliver_digest.py
-    kernel: python3
-    cpu: 1
-    memory: 1
-    short_summary: Verifies the weekly digest files rendered by the app. Schedule and recipients are set by cml/configure_jobs.py.
+    entity_label: bootstrap
+    short_summary: Running bootstrap (install and database)…
+
   - type: start_application
     name: Use Case Command Center
+    entity_label: use_case_command_center
     subdomain: usecases
     script: cml/start_app.py
     kernel: python3
     cpu: 2
     memory: 4
+    static_subdomain: true
     bypass_authentication: false
-    short_summary: Launch the web application on CDSW_APP_PORT.
+    short_summary: Start the Command Center web application.
+    long_summary: |
+      Opens the React UI and FastAPI backend on CDSW_APP_PORT behind the usecases subdomain.
+      Authentication uses Workbench headers; do not set TRACKER_DEV_MODE in production.

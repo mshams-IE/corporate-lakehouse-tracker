@@ -19,18 +19,27 @@ Lifecycle: Intake, Qualify, Scope, Discover, Design, Build, Deploy, Live, plus O
 
 Everything works without a model (rules-based fallbacks, labelled as such). With a model configured, AI output is validated against your records before it is shown or saved.
 
-## Deploy on Cloudera AI (AMP)
+## Deploy on Cloudera AI (AMP, one-click install)
 
-1. Import this repository as an Applied ML Prototype (`.project-metadata.yaml`).
-2. Set project environment variables:
-   - `CAII_BASE_URL`: inference endpoint base URL ending in `/v1`, from the endpoint details page.
-   - `CAII_MODEL`: model name from the same page.
-   - `TRACKER_MANAGERS`: comma-separated Workbench usernames who manage the portfolio. They are always Managers.
-   - Optional: `CAII_EMBED_BASE_URL` and `CAII_EMBED_MODEL` for embedding-based duplicate detection.
-3. Run the **Install dependencies** and **Initialize database** tasks. Initialization applies Alembic migrations and seeds the default lifecycle.
-4. Start the **Use Case Command Center** application. It binds `127.0.0.1` on `CDSW_APP_PORT` and relies on Workbench authentication (`bypass_authentication: false`).
-5. Open Settings, then Data, to load demo data into an empty workspace or import a legacy workspace file.
-6. Optional weekly digest: run `python cml/configure_jobs.py` from a Workbench session (set `DIGEST_RECIPIENTS` to a comma-separated list). It creates or updates the scheduled Jobs in place.
+This repo **is** the AMP: `.project-metadata.yaml` at the root tells Cloudera AI to bootstrap and start the app when you **Launch Project**.
+
+### From the AMP gallery (custom Git AMP)
+
+1. In **Cloudera AI Workbench**, open **AMPs** and add or import this repository (if your admin allows custom AMPs):
+   - `https://github.com/mshams-IE/corporate-lakehouse-tracker`
+   - Use branch **`main`** (or your release branch).
+2. Click **Configure Project** and set:
+   - **`TRACKER_MANAGERS`** (required): your Workbench username, and any other managers, comma-separated.
+   - **`CAII_BASE_URL`** / **`CAII_MODEL`**: optional; AI features fall back to workspace rules without them.
+   - **`TRACKER_DATA_DIR`**: optional; default `data`.
+3. Click **Launch Project**. The AMP runs automatically, in order:
+   - **Bootstrap Command Center** (`cml/bootstrap_amp.py`): `pip install`, verify `backend/app/static`, Alembic migrate, seed lifecycle.
+   - **Use Case Command Center** application (`cml/start_app.py` on `CDSW_APP_PORT`, subdomain `usecases`).
+4. When import finishes, open the **Use Case Command Center** application from the project **Applications** tab.
+5. In the app: **Settings → Data** → **Load demo data** (empty workspace) or import legacy data.
+6. Optional: in a project session, `DIGEST_RECIPIENTS=a@x.com python cml/configure_jobs.py` to create or update scheduled digest jobs.
+
+No separate install or init jobs are required after launch. For troubleshooting only: `python cml/bootstrap_amp.py`, `python cml/init_db.py`, or `python cml/install_deps.py`.
 
 The scheduled job renders the digest, a portfolio workbook and a SteerCo deck to `data/reports/outbox/latest/`. Delivery is a separate Job (`cml/deliver_digest.py`) that attaches those files; it never opens the database.
 
