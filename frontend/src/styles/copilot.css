@@ -1,0 +1,54 @@
+.copilot-drawer .mantine-Drawer-content {
+  background: var(--cc-surface-elevated);
+}
+
+.copilot-drawer .mantine-Drawer-header {
+  border-bottom: 1px solid var(--cc-border-subtle);
+  padding-block: var(--mantine-spacing-sm);
+}
+
+.copilot-header-band {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+}
+
+.copilot-header-band .monjez-title {
+  font-weight: 700;
+  font-size: var(--mantine-font-size-lg);
+  line-height: 1.2;
+}
+
+.copilot-header-band .monjez-subtitle {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+
+.copilot-message-ai {
+  border-color: rgba(255, 85, 0, 0.25);
+  background: linear-gradient(135deg, rgba(255, 85, 0, 0.04) 0%, transparent 60%);
+}
+
+.copilot-suggestion-chip {
+  transition: transform 150ms ease, border-color 150ms ease;
+  border-color: rgba(255, 85, 0, 0.2);
+}
+
+.copilot-suggestion-chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 85, 0, 0.45);
+}
+
+.nav-monjez {
+  border: 1px solid rgba(255, 85, 0, 0.25);
+  border-radius: var(--mantine-radius-md);
+  margin-top: auto;
+  background: rgba(255, 85, 0, 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copilot-suggestion-chip:hover {
+    transform: none;
+  }
+}

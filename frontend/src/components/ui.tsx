@@ -71,7 +71,7 @@ export function ModeTag({mode}: {mode?: string}) {
   if (!mode) return null;
   const ai = mode.startsWith('Connected');
   return (
-    <Badge variant={ai ? 'filled' : 'outline'} color={ai ? 'teal' : 'gray'} size="sm">
+    <Badge data-ai-badge={ai || undefined} variant={ai ? 'filled' : 'outline'} color={ai ? 'orange' : 'gray'} size="sm">
       {ai ? 'AI drafted' : mode}
     </Badge>
   );

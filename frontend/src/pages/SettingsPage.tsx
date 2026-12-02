@@ -115,7 +115,7 @@ function General({s}: {s: SettingsData}) {
           </Button>
         </Group>
         {test.data && (
-          <Alert color="teal" mt="sm" title="Connected">
+          <Alert color="orange" mt="sm" title="Connected">
             {test.data.model} replied "{test.data.text.trim()}". Structured output {test.data.structured_output ? 'works.' : 'is not available; the app falls back to plain JSON parsing.'}
           </Alert>
         )}

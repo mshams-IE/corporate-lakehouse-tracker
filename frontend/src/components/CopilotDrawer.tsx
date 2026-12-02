@@ -6,12 +6,39 @@ import {useCopilot, type CopilotTab} from '../lib/copilot';
 import {describeValue, ago} from '../lib/format';
 import {notifyError, useAction, useCan, usePortfolio} from '../lib/hooks';
 import type {ActResult, Change, Review} from '../types';
+import {CopilotAvatar, CopilotStatusLine} from './CopilotAvatar';
 import {CitedText, EmptyState, Loading, ModeTag} from './ui';
+
+function MonjezDrawerTitle({phase}: {phase: ReturnType<typeof useCopilot>['phase']}) {
+  return (
+    <div className="copilot-header-band">
+      <CopilotAvatar phase={phase} size={36} />
+      <div>
+        <div className="monjez-title">منجز</div>
+        <Text className="monjez-subtitle" component="span">
+          Monjez · portfolio copilot
+        </Text>
+        <div style={{marginTop: 4}}>
+          <CopilotStatusLine phase={phase} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function CopilotDrawer() {
   const copilot = useCopilot();
   return (
-    <Drawer opened={copilot.opened} onClose={copilot.close} position="right" size={560} title="Copilot" padding="md" keepMounted>
+    <Drawer
+      className="copilot-drawer"
+      opened={copilot.opened}
+      onClose={copilot.close}
+      position="right"
+      size={560}
+      title={<MonjezDrawerTitle phase={copilot.phase} />}
+      padding="md"
+      keepMounted
+    >
       <Tabs value={copilot.tab} onChange={(v) => copilot.setTab((v ?? 'ask') as CopilotTab)} keepMounted>
         <Tabs.List mb="md">
           <Tabs.Tab value="ask">Ask</Tabs.Tab>
@@ -40,6 +67,7 @@ interface Msg {
 const SUGGESTIONS = ['Which use cases are at risk and why?', 'What should I discuss at the next SteerCo?', 'Who is overloaded in the next two weeks?'];
 
 function AskPanel() {
+  const {setPhase} = useCopilot();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,12 +85,27 @@ function AskPanel() {
     setMessages((m) => [...m, {role: 'user', content: question}, {role: 'assistant', content: ''}]);
     setText('');
     setBusy(true);
+    setPhase('thinking');
     abort.current = new AbortController();
+    let gotChunk = false;
     try {
-      await streamChat({question, history}, (chunk) => setMessages((m) => m.map((x, i) => (i === m.length - 1 ? {...x, content: x.content + chunk} : x))), abort.current.signal);
+      await streamChat(
+        {question, history},
+        (chunk) => {
+          if (!gotChunk) {
+            gotChunk = true;
+            setPhase('streaming');
+          }
+          setMessages((m) => m.map((x, i) => (i === m.length - 1 ? {...x, content: x.content + chunk} : x)));
+        },
+        abort.current.signal,
+      );
+      setPhase('idle');
     } catch (e) {
       setMessages((m) => m.slice(0, -1));
-      notifyError(e, 'Copilot unavailable');
+      setPhase('error');
+      notifyError(e, 'Monjez unavailable');
+      setTimeout(() => setPhase('idle'), 2500);
     } finally {
       setBusy(false);
     }
@@ -78,16 +121,16 @@ function AskPanel() {
                 Ask about the portfolio. Answers use your live data and link to the records they come from.
               </Text>
               {SUGGESTIONS.map((s) => (
-                <Button key={s} variant="light" size="compact-sm" justify="flex-start" onClick={() => void send(s)}>
+                <Button key={s} className="copilot-suggestion-chip" variant="light" color="orange" size="compact-sm" justify="flex-start" onClick={() => void send(s)}>
                   {s}
                 </Button>
               ))}
             </Stack>
           )}
           {messages.map((m, i) => (
-            <Paper key={i} p="sm" withBorder bg={m.role === 'user' ? 'var(--mantine-color-gray-0)' : undefined}>
+            <Paper key={i} p="sm" withBorder className={m.role === 'assistant' ? 'copilot-message-ai' : undefined} bg={m.role === 'user' ? 'var(--mantine-color-gray-0)' : undefined}>
               <Text size="xs" c="dimmed" mb={2}>
-                {m.role === 'user' ? 'You' : 'Copilot'}
+                {m.role === 'user' ? 'You' : 'منجز Monjez'}
               </Text>
               <Text size="sm" style={{whiteSpace: 'pre-wrap'}}>
                 {m.role === 'assistant' ? <CitedText text={m.content || '…'} /> : m.content}
