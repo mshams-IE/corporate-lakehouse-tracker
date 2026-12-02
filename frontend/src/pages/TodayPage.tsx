@@ -1,46 +1,87 @@
-import {Alert, Anchor, Badge, Button, Card, Grid, Group, Paper, SimpleGrid, Stack, Text, Title} from '@mantine/core';
-import {IconSparkles} from '@tabler/icons-react';
+import {Alert, Anchor, Badge, Button, Card, Group, Paper, Stack, Text, Title, UnstyledButton} from '@mantine/core';
+import {IconCircleCheck, IconClockExclamation, IconLink, IconMessageCircle, IconSparkles, IconUsers} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {motion} from 'framer-motion';
+import {useState, type ReactNode} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
 import {get, post} from '../api';
-import {Chart, palette, Sparkline} from '../components/Chart';
 import {AlertCard} from '../components/QuickFix';
+import {HealthLegend, healthCounts, Ring, Spark, StageFlow} from '../components/Revamp';
 import {CitedText, EmptyState, ErrorBox, Loading, ModeTag, PageHeader, SourceLink} from '../components/ui';
-import {ago, fmtDate, signed} from '../lib/format';
-import {useAction, useAppState, useCan} from '../lib/hooks';
+import {useCopilot} from '../lib/copilot';
+import {ago, fmtDate} from '../lib/format';
+import {useAction, useAppState, useCan, usePortfolio} from '../lib/hooks';
 import {motionDuration, motionStagger, useReducedMotion} from '../lib/motion';
-import {clouderaOrange, lakehouse} from '../theme/tokens';
-import type {ReactNode} from 'react';
-import type {TodayData} from '../types';
+import type {Alert as AlertT, TodayData} from '../types';
 
-function Kpi({label, value, delta, series, invert, onClick}: {label: string; value: string | number; delta?: number | string; series?: number[]; invert?: boolean; onClick?: () => void}) {
-  const d = typeof delta === 'number' ? delta : 0;
-  const bad = invert ? d < 0 : d > 0;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+function Kpi({icon, label, value, unit, delta, series, goodWhenUp, to}: {icon: ReactNode; label: string; value: number; unit: string; delta?: number; series?: number[]; goodWhenUp: boolean; to: string}) {
+  const tone = !delta ? 'flat' : delta > 0 === goodWhenUp ? 'good' : 'bad';
   return (
-    <Paper withBorder p="md" radius="md" onClick={onClick} style={{cursor: onClick ? 'pointer' : 'default'}}>
-      <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
-        {label}
-      </Text>
-      <Group gap="xs" align="baseline">
-        <Title order={2}>{value}</Title>
-        {typeof delta === 'number' && d !== 0 && (
-          <Text size="xs" c={bad ? 'red' : 'teal'} fw={600}>
-            {signed(d)} this week
+    <UnstyledButton component={Link} to={to} className="rv-card rv-kpi">
+      <Group justify="space-between" wrap="nowrap">
+        <Text className="rv-eyebrow">{label}</Text>
+        <span className="rv-kpi-icon">{icon}</span>
+      </Group>
+      <Group gap={8} align="baseline" wrap="wrap">
+        <span className="rv-kpi-value">{value}</span>
+        <Text span size="xs" c="dimmed">
+          {unit}
+        </Text>
+        {delta !== undefined && (
+          <Text span size="xs" fw={600} className={`rv-delta rv-delta--${tone}`}>
+            {delta === 0 ? 'no change this week' : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)} this week`}
           </Text>
         )}
       </Group>
-      {series && series.length > 1 && <Sparkline values={series} color={bad ? palette.red : palette.teal} />}
-    </Paper>
+      {series && series.length > 1 && <Spark values={series} color={tone === 'bad' ? 'var(--rv-blocked)' : 'var(--rv-brand)'} />}
+    </UnstyledButton>
   );
 }
 
-function Staggered({index, reduced, children}: {index: number; reduced: boolean; children: ReactNode}) {
-  if (reduced) return children;
+const GROUPS: {severity: AlertT['severity']; label: string; show: number}[] = [
+  {severity: 'high', label: 'Act now', show: 99},
+  {severity: 'medium', label: 'This week', show: 4},
+  {severity: 'low', label: 'When you can', show: 2},
+];
+
+function Triage({alerts}: {alerts: AlertT[]}) {
+  const [all, setAll] = useState(false);
+  let hidden = 0;
   return (
-    <motion.div initial={{opacity: 0, y: 8}} animate={{opacity: 1, y: 0}} transition={{duration: motionDuration, delay: index * motionStagger, ease: 'easeOut'}}>
-      {children}
-    </motion.div>
+    <Stack gap="sm">
+      {alerts.length === 0 && <Alert color="teal">Nothing needs action right now.</Alert>}
+      {GROUPS.map((g) => {
+        const items = alerts.filter((a) => a.severity === g.severity);
+        if (!items.length) return null;
+        const shown = all ? items : items.slice(0, g.show);
+        hidden += items.length - shown.length;
+        return (
+          <Stack key={g.severity} gap={6}>
+            <Group gap={8}>
+              <span className={`rv-count rv-count--${g.severity}`}>{items.length}</span>
+              <Text className="rv-eyebrow">{g.label}</Text>
+            </Group>
+            {shown.map((a) => (
+              <div key={a.key} className={`rv-alert rv-alert--${a.severity}`}>
+                <AlertCard alert={a} />
+              </div>
+            ))}
+          </Stack>
+        );
+      })}
+      {hidden > 0 && (
+        <Button variant="subtle" onClick={() => setAll(true)} style={{alignSelf: 'flex-start'}}>
+          Show {hidden} more
+        </Button>
+      )}
+    </Stack>
   );
 }
 
@@ -48,6 +89,8 @@ export function TodayPage() {
   const navigate = useNavigate();
   const can = useCan();
   const state = useAppState();
+  const portfolio = usePortfolio();
+  const copilot = useCopilot();
   const reduced = useReducedMotion();
   const {data, error, isLoading} = useQuery({queryKey: ['today'], queryFn: () => get<TodayData>('/api/today')});
   const generate = useAction(() => post('/api/today/brief'), {ok: 'Brief refreshed'});
@@ -80,136 +123,168 @@ export function TodayPage() {
   const k = data.kpis;
   const s = data.trends.series;
   const d = data.trends.deltas;
-  const funnel = Object.entries(k.pipeline).filter(([name, n]) => n > 0 || !['On hold', 'Rejected'].includes(name));
-  const stageNames = funnel.map(([name]) => name);
-
-  const kpiItems = [
-    {label: 'Active', value: k.active, delta: d.active, series: s.map((x) => x.active), onClick: () => navigate('/portfolio')},
-    {label: 'At risk or blocked', value: k.at_risk, delta: d.at_risk, series: s.map((x) => x.at_risk), onClick: () => navigate('/portfolio?health=risk')},
-    {label: 'Overdue actions', value: k.overdue_actions, series: s.map((x) => x.overdue_actions)},
-    {label: 'Open dependencies', value: k.open_dependencies, delta: d.open_dependencies, series: s.map((x) => x.open_dependencies)},
-    {label: 'Person-days left', value: Math.round(k.effort.balance), delta: d.balance, series: s.map((x) => x.balance), invert: true, onClick: () => navigate('/team')},
-  ] as const;
+  const num = (v: number | string | undefined) => (typeof v === 'number' ? v : undefined);
+  const rows = portfolio.data?.rows ?? [];
+  const stages = portfolio.data?.stages ?? [];
+  const counts = healthCounts(rows);
+  const active = rows.filter((r) => r.state === 'Active').length;
+  const live = rows.filter((r) => r.state === 'Active' && r.stage === 'Live').length;
+  const urgent = counts.risk + counts.blocked;
+  const firstName = (state.data?.user ?? '').split(/[\s@._-]/)[0];
+  const parts = [
+    {key: 'ok', label: 'Healthy', value: counts.ok, color: '#4fd1a5'},
+    {key: 'review', label: 'On track, but rules suggest a review', value: counts.review, color: '#ffb35c'},
+    {key: 'risk', label: 'At risk', value: counts.risk, color: '#ffd166'},
+    {key: 'blocked', label: 'Blocked', value: counts.blocked, color: '#ff7b72'},
+  ];
+  const rise = (i: number) => (reduced ? {} : {initial: {opacity: 0, y: 8}, animate: {opacity: 1, y: 0}, transition: {duration: motionDuration, delay: i * motionStagger, ease: 'easeOut' as const}});
 
   return (
-    <>
-      <PageHeader title="Today" subtitle={`${fmtDate(data.today)} · ${k.active} active use cases`} actions={<Button variant="light" onClick={() => navigate('/portfolio')}>Open portfolio</Button>} />
-      <motion.div initial={reduced ? false : {opacity: 0, y: 10}} animate={reduced ? undefined : {opacity: 1, y: 0}} transition={{duration: motionDuration, ease: 'easeOut'}}>
-      <Card
-        withBorder
-        radius="md"
-        p="md"
-        mb="md"
-        className={`ai-brief-panel${fromModel ? ' ai-brief-panel--live' : ''}`}
-        style={{borderLeft: `4px solid ${fromModel ? clouderaOrange : lakehouse[6]}`}}
-      >
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <Stack gap={6}>
-            <Group gap="xs">
-              <IconSparkles size={18} color={fromModel ? clouderaOrange : lakehouse[6]} />
-              <Title order={4}>{brief.headline}</Title>
-              <ModeTag mode={fromModel ? 'Connected model' : 'Workspace records'} />
-              {data.brief?.stale && (
-                <Badge color="yellow" variant="light">
-                  Out of date
-                </Badge>
-              )}
-            </Group>
-            {brief.lines.map((l, i) => (
-              <Group key={i} gap={6} wrap="nowrap" align="flex-start">
-                <Text size="sm">•</Text>
-                <Text size="sm">
-                  <CitedText text={l.text} /> <SourceLink source={l.source} />
-                </Text>
-              </Group>
-            ))}
-            {fromModel && data.brief?.at && (
-              <Text size="xs" c="dimmed">
-                Written {ago(data.brief.at)} by {data.brief.model}. Every line links to its source record.
-              </Text>
-            )}
-          </Stack>
-          <Button leftSection={<IconSparkles size={16} />} color="orange" variant="light" loading={generate.isPending} disabled={!data.ai.configured || !can.contributor} onClick={() => generate.mutate(undefined)}>
-            {fromModel ? 'Refresh brief' : 'Write with AI'}
-          </Button>
-        </Group>
-        {!data.ai.configured && (
-          <Text size="xs" c="dimmed" mt="xs">
-            This brief is composed from workspace records. Connect Cloudera AI Inference in Settings to have a model word it.
+    <Stack gap="lg" className="rv-page">
+      <motion.section className="rv-hero" aria-label="Portfolio summary" {...rise(0)}>
+        <div className="rv-hero-main">
+          <Text className="rv-eyebrow rv-on-hero">{fmtDate(data.today)}</Text>
+          <Title order={1} className="rv-hero-title">
+            {greeting()}
+            {firstName && !/^local/i.test(firstName) ? `, ${firstName}` : ''}
+          </Title>
+          <Text className="rv-on-hero-muted">
+            {active} active use cases. {urgent} at risk or blocked, and {counts.review} flagged by delivery rules for a health review.
           </Text>
-        )}
-      </Card>
-      </motion.div>
+          <Group gap="lg" mt="md" wrap="wrap" align="center">
+            <Ring size={132} stroke={14} parts={parts.map((p) => ({value: p.value, color: p.color}))} track="rgba(255,255,255,.14)" label={parts.map((p) => `${p.value} ${p.label}`).join(', ')}>
+              <span className="rv-ring-num">{active}</span>
+              <span className="rv-ring-cap rv-on-hero-muted">Active</span>
+            </Ring>
+            <Stack gap={8} className="rv-hero-legend">
+              {parts.map((p) => (
+                <UnstyledButton key={p.key} component={Link} to={p.key === 'ok' ? '/portfolio' : '/portfolio?health=risk'} className="rv-hero-legend-row">
+                  <i style={{background: p.color}} />
+                  <b>{p.value}</b>
+                  <span>{p.label}</span>
+                </UnstyledButton>
+              ))}
+            </Stack>
+          </Group>
+        </div>
+        <div className={`rv-brief${fromModel ? ' rv-brief--live' : ''}`}>
+          <Group gap="xs" wrap="nowrap">
+            <IconSparkles size={18} color="#ffb38a" />
+            <Text fw={700} className="rv-on-hero" style={{flex: 1}}>
+              {brief.headline}
+            </Text>
+            <ModeTag mode={fromModel ? 'Connected model' : 'Workspace records'} />
+            {data.brief?.stale && (
+              <Badge color="yellow" variant="light">
+                Out of date
+              </Badge>
+            )}
+          </Group>
+          <ul className="rv-brief-lines">
+            {brief.lines.map((l, i) => (
+              <li key={i}>
+                <span>
+                  <CitedText text={l.text} /> <SourceLink source={l.source} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Group justify="space-between" gap="xs" wrap="wrap">
+            <Text size="xs" className="rv-on-hero-muted">
+              {fromModel && data.brief?.at ? `Written ${ago(data.brief.at)} by ${data.brief.model}.` : 'Composed from workspace records.'} Every line links to its source.
+            </Text>
+            <Group gap={6}>
+              <Button size="xs" variant="white" color="dark" className="rv-hero-btn-ghost" leftSection={<IconMessageCircle size={14} />} onClick={() => copilot.ask('What should I do first about the items in today’s brief?')}>
+                Ask a follow-up
+              </Button>
+              <Button
+                size="xs"
+                variant="white"
+                color="orange"
+                leftSection={<IconSparkles size={14} />}
+                loading={generate.isPending}
+                disabled={!data.ai.configured || !can.contributor}
+                title={!data.ai.configured ? 'Connect Cloudera AI Inference in Settings to have a model write the brief' : undefined}
+                onClick={() => generate.mutate(undefined)}
+              >
+                {fromModel ? 'Refresh brief' : 'Write with AI'}
+              </Button>
+            </Group>
+          </Group>
+        </div>
+      </motion.section>
 
-      <SimpleGrid cols={{base: 2, md: 5}} mb="md">
-        {kpiItems.map((item, index) => (
-          <Staggered key={item.label} index={index} reduced={reduced}>
-            <Kpi {...item} />
-          </Staggered>
+      <div className="rv-kpis">
+        {[
+          <Kpi key="live" icon={<IconCircleCheck size={16} />} label="Live in production" value={live} unit={live === 1 ? 'use case' : 'use cases'} goodWhenUp to="/portfolio?stage=Live" />,
+          <Kpi key="days" icon={<IconUsers size={16} />} label="Person-days left" value={Math.round(k.effort.balance)} unit={`of ${Math.round(k.effort.budget)}`} delta={num(d.balance)} series={s.map((x) => x.balance)} goodWhenUp to="/team" />,
+          <Kpi key="overdue" icon={<IconClockExclamation size={16} />} label="Overdue actions" value={k.overdue_actions} unit="actions" delta={num(d.overdue_actions) ?? 0} series={s.map((x) => x.overdue_actions)} goodWhenUp={false} to="/portfolio" />,
+          <Kpi key="deps" icon={<IconLink size={16} />} label="Open dependencies" value={k.open_dependencies} unit="open" delta={num(d.open_dependencies)} series={s.map((x) => x.open_dependencies)} goodWhenUp={false} to="/portfolio" />,
+        ].map((el, i) => (
+          <motion.div key={i} {...rise(i + 1)}>
+            {el}
+          </motion.div>
         ))}
-      </SimpleGrid>
+      </div>
 
-      <Grid>
-        <Grid.Col span={{base: 12, lg: 7}}>
-          <Group justify="space-between" mb="xs">
+      <Paper className="rv-card" p="md">
+        <Group justify="space-between" mb="sm" wrap="wrap">
+          <Title order={4}>Delivery pipeline</Title>
+          <Text size="xs" c="dimmed">
+            Each dot is a use case, coloured by health. Click one to open it.
+          </Text>
+        </Group>
+        <StageFlow stages={stages} rows={rows} />
+        <HealthLegend />
+      </Paper>
+
+      <div className="rv-two">
+        <Paper className="rv-card" p="md">
+          <Group justify="space-between" mb="sm">
             <Title order={4}>Needs your attention</Title>
-            <Text size="sm" c="dimmed">
-              {data.alerts.length} item{data.alerts.length === 1 ? '' : 's'}, most important first
+            <Text size="xs" c="dimmed">
+              {data.alerts.length} item{data.alerts.length === 1 ? '' : 's'}, grouped by urgency
             </Text>
           </Group>
-          <Stack gap="xs">
-            {data.alerts.length === 0 && <Alert color="teal">Nothing needs action right now.</Alert>}
-            {data.alerts.slice(0, 15).map((a) => (
-              <AlertCard key={a.key} alert={a} />
-            ))}
-            {data.alerts.length > 15 && (
-              <Text size="sm" c="dimmed">
-                {data.alerts.length - 15} lower priority items are hidden. Fix or snooze the ones above to see them.
-              </Text>
-            )}
-          </Stack>
-        </Grid.Col>
-        <Grid.Col span={{base: 12, lg: 5}}>
-          <Title order={4} mb="xs">
-            Pipeline
-          </Title>
-          <Paper withBorder radius="md" p="xs" mb="md">
-            <Chart
-              height={Math.max(220, stageNames.length * 28)}
-              onEvents={{click: (p: {name: string}) => navigate(`/portfolio?stage=${encodeURIComponent(p.name)}`)}}
-              option={{
-                animation: !reduced,
-                grid: {left: 80, right: 24, top: 8, bottom: 8},
-                xAxis: {type: 'value', show: false},
-                yAxis: {type: 'category', inverse: true, data: stageNames, axisLine: {show: false}, axisTick: {show: false}},
-                tooltip: {trigger: 'item'},
-                series: [{type: 'bar', data: funnel.map(([name, n]) => ({value: n, itemStyle: {color: ['On hold', 'Rejected'].includes(name) ? palette.gray : palette.teal}})), label: {show: true, position: 'right'}, barWidth: 16}],
-              }}
-            />
-          </Paper>
-          <Title order={4} mb="xs">
-            Next 14 days
-          </Title>
-          <Paper withBorder radius="md" p="sm">
-            {data.upcoming.length === 0 ? (
-              <EmptyState title="Nothing due">No target dates, actions or steps fall in the next two weeks.</EmptyState>
-            ) : (
-              <Stack gap={6}>
-                {data.upcoming.slice(0, 10).map((u, i) => (
-                  <Group key={i} gap="xs" wrap="nowrap" align="flex-start">
-                    <Badge size="sm" color={u.overdue ? 'red' : 'gray'} variant="light" w={92} style={{flexShrink: 0}}>
-                      {fmtDate(u.date).replace(/, \d{4}$/, '')}
-                    </Badge>
-                    <Anchor component={Link} to={`/use-cases/${u.use_case_id}`} size="sm" c="dark" lineClamp={2}>
-                      {u.title}
-                    </Anchor>
-                  </Group>
-                ))}
-              </Stack>
-            )}
-          </Paper>
-        </Grid.Col>
-      </Grid>
-    </>
+          <Triage alerts={data.alerts} />
+        </Paper>
+        <Paper className="rv-card" p="md">
+          <Group justify="space-between" mb="sm">
+            <Title order={4}>Next 14 days</Title>
+            <Text size="xs" c="dimmed">
+              {data.upcoming.filter((u) => u.overdue).length} overdue
+            </Text>
+          </Group>
+          {data.upcoming.length === 0 ? (
+            <EmptyState title="Nothing due">No target dates, actions or steps fall in the next two weeks.</EmptyState>
+          ) : (
+            <div className="rv-agenda">
+              {data.upcoming.slice(0, 10).map((u, i) => {
+                const [, m, day] = u.date.split('-').map(Number);
+                const sub = u.title.match(/\(([^)]+)\)$/)?.[1] ?? (u.kind === 'target' ? 'Target delivery date' : '');
+                const title = u.title.replace(/\s*\([^)]+\)$/, '').replace(/: target delivery date$/, '');
+                return (
+                  <div key={i} className="rv-day" data-overdue={u.overdue || undefined}>
+                    <div className="rv-day-date">
+                      <b>{day}</b>
+                      <span>{MONTHS[m - 1]}</span>
+                    </div>
+                    <div style={{minWidth: 0}}>
+                      <Anchor component={Link} to={`/use-cases/${u.use_case_id}`} className="rv-day-link" lineClamp={2}>
+                        {title}
+                      </Anchor>
+                      <Text size="xs" c="dimmed">
+                        {u.overdue ? 'Overdue · ' : ''}
+                        {sub}
+                      </Text>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Paper>
+      </div>
+    </Stack>
   );
 }

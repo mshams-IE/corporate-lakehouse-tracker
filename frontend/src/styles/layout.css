@@ -34,7 +34,6 @@ body {
 .app-shell-header {
   border-bottom: 1px solid var(--cc-border-subtle);
   background: var(--cc-surface-elevated);
-  position: relative;
 }
 
 .app-shell-header::before {

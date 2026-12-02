@@ -11,7 +11,7 @@ test.beforeAll(async ({playwright}, info) => {
 test('Today shows the AI brief, KPIs and alerts with one-click fixes', async ({page}) => {
   await page.goto('/');
   await waitForApp(page);
-  await expect(page.getByRole('heading', {name: /Today/i}).first()).toBeVisible();
+  await expect(page.getByRole('heading', {name: /Good (morning|afternoon|evening)/i}).first()).toBeVisible();
   await expect(page.getByText(/At risk or blocked/i).first()).toBeVisible();
   await expect(page.getByText(/Pipeline|funnel/i).first()).toBeVisible();
 });
@@ -31,7 +31,7 @@ test('Portfolio grid filters, edits a cell inline and persists it', async ({page
   await page.keyboard.press('Control+A');
   await page.keyboard.type('E2E milestone');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Saved').first()).toBeVisible();
+  await expect(page.getByText('Saved', {exact: true}).first()).toBeVisible();
   await expect.poll(async () => (await portfolio(request)).rows.find((r) => r.id === target.id)?.next_milestone).toBe('E2E milestone');
 });
 

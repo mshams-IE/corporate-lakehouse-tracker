@@ -1,10 +1,9 @@
 import {ActionIcon, AppShell, Badge, Burger, Group, Image, NavLink, Text, Tooltip} from '@mantine/core';
 import {useDisclosure} from '@mantine/hooks';
 import {Spotlight, spotlight, type SpotlightActionData} from '@mantine/spotlight';
-import {IconBulb, IconFileAnalytics, IconLayoutKanban, IconSearch, IconSettings, IconSunHigh, IconUsers} from '@tabler/icons-react';
+import {IconBulb, IconFileAnalytics, IconLayoutKanban, IconPresentation, IconSearch, IconSettings, IconSunHigh, IconUsers} from '@tabler/icons-react';
 import {Route, Routes, useLocation, useNavigate} from 'react-router-dom';
 import {ColorSchemeToggle} from './components/ColorSchemeToggle';
-import {CopilotAvatar} from './components/CopilotAvatar';
 import {CopilotDrawer} from './components/CopilotDrawer';
 import {ErrorBox} from './components/ui';
 import {useCopilot} from './lib/copilot';
@@ -13,6 +12,7 @@ import {InsightsPage} from './pages/InsightsPage';
 import {PortfolioPage} from './pages/PortfolioPage';
 import {ReportsPage} from './pages/ReportsPage';
 import {SettingsPage} from './pages/SettingsPage';
+import {SteercoPage} from './pages/SteercoPage';
 import {TeamPage} from './pages/TeamPage';
 import {TodayPage} from './pages/TodayPage';
 import {UseCasePage} from './pages/UseCasePage';
@@ -23,6 +23,7 @@ const nav = [
   {to: '/team', label: 'Team & capacity', icon: IconUsers},
   {to: '/insights', label: 'Insights', icon: IconBulb},
   {to: '/reports', label: 'Reports', icon: IconFileAnalytics},
+  {to: '/steerco', label: 'SteerCo mode', icon: IconPresentation},
   {to: '/settings', label: 'Settings', icon: IconSettings},
 ];
 
@@ -55,7 +56,7 @@ export function App() {
                 <Text fw={650} lh={1.1}>
                   Use Case Command Center
                 </Text>
-                <Text size="xs" c="dimmed" lh={1.1}>
+                <Text size="xs" c="dimmed" lh={1.1} visibleFrom="sm">
                   Aramco COE · Corporate Lakehouse
                 </Text>
               </div>
@@ -107,14 +108,6 @@ export function App() {
               }}
             />
           ))}
-          <NavLink
-            className="nav-monjez"
-            label="منجز"
-            description="Monjez · portfolio copilot"
-            leftSection={<CopilotAvatar phase={copilot.phase} size={22} />}
-            mt="auto"
-            onClick={() => copilot.open('ask')}
-          />
         </AppShell.Navbar>
         <AppShell.Main>
           {state.error && <ErrorBox error={state.error} title="Cannot open the workspace" />}
@@ -125,6 +118,7 @@ export function App() {
             <Route path="/team" element={<TeamPage />} />
             <Route path="/insights" element={<InsightsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/steerco" element={<SteercoPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<ErrorBox error={new Error('Page not found')} title="Not found" />} />
           </Routes>

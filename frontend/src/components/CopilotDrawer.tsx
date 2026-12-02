@@ -1,61 +1,138 @@
-import {Alert, Badge, Box, Button, Checkbox, Divider, Drawer, FileButton, Group, Paper, ScrollArea, Select, Stack, Switch, Tabs, Text, Textarea, TextInput} from '@mantine/core';
+import {Alert, Badge, Box, Button, Checkbox, CloseButton, Divider, FileButton, Group, Paper, ScrollArea, Select, Stack, Switch, Tabs, Text, Textarea, TextInput, Tooltip, UnstyledButton} from '@mantine/core';
+import {IconMessageCircle, IconNotes, IconPencil} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
+import {useLocation} from 'react-router-dom';
 import {get, post, streamChat, upload} from '../api';
 import {useCopilot, type CopilotTab} from '../lib/copilot';
 import {describeValue, ago} from '../lib/format';
 import {notifyError, useAction, useCan, usePortfolio} from '../lib/hooks';
+import {useReducedMotion} from '../lib/motion';
 import type {ActResult, Change, Review} from '../types';
 import {CopilotAvatar, CopilotStatusLine} from './CopilotAvatar';
 import {CitedText, EmptyState, Loading, ModeTag} from './ui';
 
-function MonjezDrawerTitle({phase}: {phase: ReturnType<typeof useCopilot>['phase']}) {
+const TABS: {value: CopilotTab; label: string; short: string; icon: typeof IconMessageCircle}[] = [
+  {value: 'ask', label: 'Ask', short: 'Ask', icon: IconMessageCircle},
+  {value: 'act', label: 'Make changes', short: 'Change', icon: IconPencil},
+  {value: 'notes', label: 'Update from notes', short: 'Notes', icon: IconNotes},
+];
+
+/** What the person is looking at, so Monjez can say so and suggest relevant questions. */
+function usePageContext(): {label: string; suggestions: string[]} {
+  const {pathname} = useLocation();
+  const portfolio = usePortfolio();
+  const caseId = pathname.match(/^\/use-cases\/([^/]+)/)?.[1];
+  if (caseId) {
+    const row = portfolio.data?.rows.find((r) => r.id === caseId);
+    const name = row?.name ?? 'this use case';
+    return {
+      label: row ? `${row.name} · ${row.stage}` : 'Use case',
+      suggestions: [`What is the status of ${name}, and what are the risks?`, `What blocks ${name} from moving to the next stage?`, `Draft a short status update on ${name} for the sponsor`],
+    };
+  }
+  if (pathname.startsWith('/steerco')) return {label: 'SteerCo mode', suggestions: ['What should I discuss at the next SteerCo?', 'Which decisions do we need from the SteerCo?', 'Summarise the portfolio in three lines']};
+  if (pathname.startsWith('/team')) return {label: 'Team and capacity', suggestions: ['Who is overloaded in the next two weeks?', 'Where do we have spare capacity this month?', 'Which use cases are short of people?']};
+  if (pathname.startsWith('/portfolio')) return {label: 'Portfolio', suggestions: SUGGESTIONS};
+  return {label: 'Today · whole portfolio', suggestions: SUGGESTIONS};
+}
+
+/** Fixed bar on the right edge: the robot, its status light and shortcuts into each mode. */
+function MonjezRail() {
+  const copilot = useCopilot();
+  const busy = copilot.phase === 'thinking' || copilot.phase === 'streaming';
   return (
-    <div className="copilot-header-band">
-      <CopilotAvatar phase={phase} size={36} />
-      <div>
-        <div className="monjez-title">منجز</div>
-        <Text className="monjez-subtitle" component="span">
-          Monjez · portfolio copilot
-        </Text>
-        <div style={{marginTop: 4}}>
-          <CopilotStatusLine phase={phase} />
-        </div>
-      </div>
-    </div>
+    <nav className={`monjez-rail monjez-rail--${copilot.phase}`} aria-label="Monjez copilot" data-open={copilot.opened || undefined}>
+      <Tooltip label={copilot.opened ? 'Close Monjez' : 'Ask Monjez (Ctrl/Cmd + J)'} position="left">
+        <UnstyledButton className="monjez-rail-bot" onClick={() => (copilot.opened ? copilot.close() : copilot.open(copilot.tab))} aria-label={copilot.opened ? 'Close Monjez' : 'Open Monjez'}>
+          <CopilotAvatar phase={copilot.phase} size={46} />
+          <span className="monjez-rail-name" lang="ar">
+            منجز
+          </span>
+        </UnstyledButton>
+      </Tooltip>
+      <span className={`monjez-rail-led${busy ? ' is-busy' : ''}`}>{STATUS_SHORT[copilot.phase]}</span>
+      <span className="monjez-rail-sep" />
+      {TABS.map((t) => (
+        <Tooltip key={t.value} label={t.label} position="left">
+          <UnstyledButton className="monjez-rail-btn" data-active={(copilot.opened && copilot.tab === t.value) || undefined} onClick={() => copilot.open(t.value)}>
+            <t.icon size={18} />
+            <span>{t.short}</span>
+          </UnstyledButton>
+        </Tooltip>
+      ))}
+    </nav>
   );
 }
 
+const STATUS_SHORT = {idle: 'READY', thinking: 'INFER', streaming: 'STREAM', error: 'FAULT'} as const;
+
 export function CopilotDrawer() {
   const copilot = useCopilot();
+  const ctx = usePageContext();
+  const {close, opened, open, tab} = copilot;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        if (opened) close();
+        else open(tab);
+      }
+      if (e.key === 'Escape' && opened) close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [opened, close, open, tab]);
+
   return (
-    <Drawer
-      className="copilot-drawer"
-      opened={copilot.opened}
-      onClose={copilot.close}
-      position="right"
-      size={560}
-      title={<MonjezDrawerTitle phase={copilot.phase} />}
-      padding="md"
-      keepMounted
-    >
-      <Tabs value={copilot.tab} onChange={(v) => copilot.setTab((v ?? 'ask') as CopilotTab)} keepMounted>
-        <Tabs.List mb="md">
-          <Tabs.Tab value="ask">Ask</Tabs.Tab>
-          <Tabs.Tab value="act">Make changes</Tabs.Tab>
-          <Tabs.Tab value="notes">Update from notes</Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value="ask">
-          <AskPanel />
-        </Tabs.Panel>
-        <Tabs.Panel value="act">
-          <ActPanel />
-        </Tabs.Panel>
-        <Tabs.Panel value="notes">
-          <NotesPanel />
-        </Tabs.Panel>
-      </Tabs>
-    </Drawer>
+    <>
+      <MonjezRail />
+      <section className={`monjez-float monjez-float--${copilot.phase}`} aria-label="Monjez copilot panel" hidden={!copilot.opened}>
+        <header className="monjez-float-header">
+          <CopilotAvatar phase={copilot.phase} size={60} />
+          <Box style={{flex: 1, minWidth: 0}}>
+            <Text fw={700} size="lg" lh={1.2}>
+              <span lang="ar" className="monjez-ar">
+                منجز
+              </span>{' '}
+              Monjez
+            </Text>
+            <Text size="xs" c="dimmed">
+              Portfolio copilot · answers cite your records
+            </Text>
+            <CopilotStatusLine phase={copilot.phase} />
+          </Box>
+          <CloseButton aria-label="Close Monjez" onClick={copilot.close} />
+        </header>
+        <Tabs value={copilot.tab} onChange={(v) => copilot.setTab((v ?? 'ask') as CopilotTab)} keepMounted className="monjez-tabs" color="orange">
+          <Tabs.List px="sm">
+            {TABS.map((t) => (
+              <Tabs.Tab key={t.value} value={t.value}>
+                {t.label}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+          <Group gap={8} px="md" py={8} wrap="wrap">
+            <Text size="xs" c="dimmed" tt="uppercase" fw={600} style={{letterSpacing: '0.06em'}}>
+              Looking at
+            </Text>
+            <Badge variant="light" size="sm" tt="none">
+              {ctx.label}
+            </Badge>
+          </Group>
+          <Tabs.Panel value="ask" className="monjez-panel">
+            <AskPanel suggestions={ctx.suggestions} />
+          </Tabs.Panel>
+          <Tabs.Panel value="act" className="monjez-panel monjez-panel--scroll">
+            <ActPanel />
+          </Tabs.Panel>
+          <Tabs.Panel value="notes" className="monjez-panel monjez-panel--scroll">
+            <NotesPanel />
+          </Tabs.Panel>
+        </Tabs>
+      </section>
+    </>
   );
 }
 
@@ -65,9 +142,29 @@ interface Msg {
 }
 
 const SUGGESTIONS = ['Which use cases are at risk and why?', 'What should I discuss at the next SteerCo?', 'Who is overloaded in the next two weeks?'];
+const STEPS = ['Reading portfolio records', 'Finding the records that answer this', 'Composing the answer'];
 
-function AskPanel() {
-  const {setPhase} = useCopilot();
+function ThinkingSteps() {
+  const reduced = useReducedMotion();
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (reduced) return;
+    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 1100);
+    return () => clearInterval(t);
+  }, [reduced]);
+  return (
+    <ol className="monjez-steps" aria-live="polite">
+      {STEPS.map((s, i) => (
+        <li key={s} data-state={i < step ? 'done' : i === step ? 'run' : 'wait'}>
+          {s}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function AskPanel({suggestions}: {suggestions: string[]}) {
+  const {setPhase, phase, pending, clearPending} = useCopilot();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -76,7 +173,7 @@ function AskPanel() {
 
   useEffect(() => {
     end.current?.scrollIntoView({block: 'end'});
-  }, [messages]);
+  }, [messages, phase]);
   useEffect(() => () => abort.current?.abort(), []);
 
   const send = async (question: string) => {
@@ -111,42 +208,68 @@ function AskPanel() {
     }
   };
 
+  useEffect(() => {
+    if (pending && !busy) {
+      clearPending();
+      void send(pending);
+    }
+    // send is recreated each render; pending is the trigger
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, busy]);
+
   return (
-    <Stack gap="sm">
-      <ScrollArea h="calc(100vh - 260px)" type="auto">
-        <Stack gap="sm" pr="xs">
+    <Stack gap={0} className="monjez-ask">
+      <ScrollArea className="monjez-ask-scroll" type="auto">
+        <Stack gap="sm" p="md" pt={4}>
           {messages.length === 0 && (
-            <Stack gap={6}>
-              <Text size="sm" c="dimmed">
-                Ask about the portfolio. Answers use your live data and link to the records they come from.
+            <Stack align="center" gap={6} py="lg" ta="center">
+              <CopilotAvatar phase={phase} size={84} />
+              <Text fw={600}>Ask me about your portfolio</Text>
+              <Text size="sm" c="dimmed" maw={300}>
+                Answers use your live data and link to the records they come from.
               </Text>
-              {SUGGESTIONS.map((s) => (
-                <Button key={s} className="copilot-suggestion-chip" variant="light" color="orange" size="compact-sm" justify="flex-start" onClick={() => void send(s)}>
-                  {s}
-                </Button>
-              ))}
             </Stack>
           )}
-          {messages.map((m, i) => (
-            <Paper key={i} p="sm" withBorder className={m.role === 'assistant' ? 'copilot-message-ai' : undefined} bg={m.role === 'user' ? 'var(--mantine-color-gray-0)' : undefined}>
-              <Text size="xs" c="dimmed" mb={2}>
-                {m.role === 'user' ? 'You' : 'منجز Monjez'}
-              </Text>
-              <Text size="sm" style={{whiteSpace: 'pre-wrap'}}>
-                {m.role === 'assistant' ? <CitedText text={m.content || '…'} /> : m.content}
-              </Text>
-            </Paper>
-          ))}
+          {messages.map((m, i) => {
+            const last = i === messages.length - 1;
+            if (m.role === 'user') {
+              return (
+                <div key={i} className="monjez-msg monjez-msg--me">
+                  {m.content}
+                </div>
+              );
+            }
+            return (
+              <div key={i} className="monjez-msg monjez-msg--ai">
+                {last && phase === 'thinking' && !m.content ? (
+                  <ThinkingSteps />
+                ) : (
+                  <Text size="sm" style={{whiteSpace: 'pre-wrap'}} component="div">
+                    <CitedText text={m.content} />
+                    {last && phase === 'streaming' && <span className="monjez-caret" />}
+                  </Text>
+                )}
+              </div>
+            );
+          })}
           <div ref={end} />
         </Stack>
       </ScrollArea>
-      <Group align="flex-end" wrap="nowrap">
+      <Stack gap={6} px="md" py="sm" className="monjez-suggestions">
+        {suggestions.map((s) => (
+          <Button key={s} className="copilot-suggestion-chip" variant="light" color="orange" size="compact-sm" justify="flex-start" disabled={busy} onClick={() => void send(s)} styles={{root: {height: 'auto'}, label: {whiteSpace: 'normal', textAlign: 'left', lineHeight: 1.35}}} py={6}>
+            {s}
+          </Button>
+        ))}
+      </Stack>
+      <Group align="flex-end" wrap="nowrap" px="md" py="sm" className="monjez-input">
         <Textarea
           style={{flex: 1}}
           autosize
-          minRows={2}
+          minRows={1}
           maxRows={5}
-          placeholder="Ask a question"
+          placeholder="Ask about this page…"
+          aria-label="Ask Monjez"
           value={text}
           onChange={(e) => setText(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -314,7 +437,7 @@ function NotesPanel() {
         {review && (
           <>
             <Text fw={600}>{review.name}</Text>
-            <ScrollArea h="calc(100vh - 340px)">
+            <ScrollArea.Autosize mah="calc(100vh - 380px)">
               <Stack gap="xs" pr="xs">
                 {review.items.map((i) => {
                   const open = i.decision === 'Pending' || i.decision === 'Clarify';
@@ -384,7 +507,7 @@ function NotesPanel() {
                   );
                 })}
               </Stack>
-            </ScrollArea>
+            </ScrollArea.Autosize>
             {pending.length > 0 && can.contributor && (
               <Group justify="flex-end">
                 <Button variant="default" disabled={accept.size === 0} loading={finish.isPending} onClick={() => finish.mutate(pending.filter((i) => !accept.has(i.id)).map((i) => i.id))}>
