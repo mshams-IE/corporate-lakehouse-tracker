@@ -27,6 +27,10 @@ body {
 }
 
 [data-mantine-color-scheme='dark'] .ag-theme-quartz {
+  --ag-foreground-color: #e3efec;
+  --ag-data-color: #e3efec;
+  --ag-border-color: rgba(116, 201, 176, 0.15);
+  --ag-row-hover-color: rgba(63, 191, 155, 0.08);
   --ag-header-foreground-color: #c5e9de;
   --ag-background-color: var(--cc-surface-elevated);
 }
@@ -89,15 +93,46 @@ body {
 .powered-by-cloudera {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--mantine-color-dimmed);
+  gap: 8px;
+  padding: 4px 10px 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--cc-border-subtle);
 }
 
-.powered-by-cloudera img,
-.powered-by-cloudera svg {
+.powered-by-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+
+.powered-by-cloudera img {
   height: 16px;
   width: auto;
+}
+
+@media (max-width: 36em) {
+  .app-title {
+    display: none;
+  }
+}
+
+@media (max-width: 62em) {
+  .powered-by-label {
+    display: none;
+  }
+  .powered-by-cloudera {
+    border: 0;
+    padding: 0;
+  }
+}
+
+@media (max-width: 30em) {
+  .powered-by-cloudera img {
+    height: 11px;
+  }
 }
 
 .mono-status {
