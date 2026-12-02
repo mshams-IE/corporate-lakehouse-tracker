@@ -202,7 +202,7 @@ def duplicate_candidates(db: Session, name: str, summary: str, threshold: float 
         name_ratio = SequenceMatcher(None, name.lower(), c.name.lower()).ratio()
         other = _tokens(c.name + " " + c.summary)
         jaccard = len(draft_tokens & other) / len(draft_tokens | other) if draft_tokens and other else 0
-        score = max(name_ratio, jaccard * 1.4)
+        score = max(name_ratio if name_ratio >= 0.8 else 0, jaccard * 1.4)
         if score >= threshold:
             out.append({"id": c.id, "name": c.name, "stage": c.stage, "score": round(min(score, 1.0), 2)})
     out.sort(key=lambda r: -r["score"])

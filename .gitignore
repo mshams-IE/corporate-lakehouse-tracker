@@ -9,4 +9,5 @@ frontend/node_modules/
 __pycache__/
 .venv/
 *.db
-.pytest_cache/
+.pytest_cache/*.tsbuildinfo
+data_demo/

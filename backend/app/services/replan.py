@@ -71,6 +71,7 @@ def simulate(entries, cases, resources, entry_id: str, start: str) -> dict:
             raise ValueError("Scenario exceeds the planning horizon.")
     return {"person": person["name"], "capacity": person["capacity"], "moves": moves}
 
+
 def load_inputs(db) -> tuple[list[dict], list[dict], list[dict]]:
     from app.models import EffortEntry, Resource, UseCase
 

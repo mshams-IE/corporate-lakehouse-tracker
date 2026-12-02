@@ -1,10 +1,11 @@
-name: Corporate Lakehouse Command Center
+name: AI Use Case Command Center
 description: |
   AI-powered use case lifecycle tracker for platform managers on Cloudera AI Workbench.
   Tracks intake through live delivery, proactive alerts, Copilot, Excel import, and weekly SteerCo reporting.
+  Access follows Workbench authentication; set TRACKER_MANAGERS to the usernames who manage the portfolio.
 author: Aramco COE
 specification_version: 1.0
-prototype_version: 2.0.0
+prototype_version: 2.1.0
 date: "2026-12-02"
 
 environment_variables:
@@ -26,8 +27,8 @@ environment_variables:
     description: Optional CDP token for local dev when /tmp/jwt is unavailable
 
 runtimes:
-  - editor: Workbench
-    kernel: Python 3
+  - editor: JupyterLab
+    kernel: Python 3.10
     edition: Standard
 
 tasks:
@@ -49,17 +50,17 @@ tasks:
     kernel: python3
     cpu: 1
     memory: 1
-    short_summary: Create SQLite schema and lifecycle defaults.
+    short_summary: Apply database migrations and seed lifecycle defaults.
   - type: run_job
     entity_label: init_db
   - type: create_job
-    name: Weekly digest
+    name: Weekly digest delivery
     entity_label: weekly_digest
     script: cml/deliver_digest.py
     kernel: python3
     cpu: 1
-    memory: 2
-    short_summary: Write HTML/XLSX digest to reports/outbox (schedule in Jobs UI).
+    memory: 1
+    short_summary: Verifies the weekly digest files rendered by the app. Schedule and recipients are set by cml/configure_jobs.py.
   - type: start_application
     name: Use Case Command Center
     subdomain: usecases
@@ -67,4 +68,5 @@ tasks:
     kernel: python3
     cpu: 2
     memory: 4
+    bypass_authentication: false
     short_summary: Launch the web application on CDSW_APP_PORT.

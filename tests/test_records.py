@@ -94,20 +94,17 @@ def test_dedupe_removes_existing_duplicates(db_reset):
     from app.services.lifecycle import dedupe_checklists
 
     with engine.begin() as conn:
-        conn.execute(text("DROP INDEX IF EXISTS uq_checklist_stage_title"))
+        conn.execute(text("ALTER TABLE checklist_items RENAME TO checklist_items_old"))
+        conn.execute(text("CREATE TABLE checklist_items AS SELECT * FROM checklist_items_old"))
+        conn.execute(text("DROP TABLE checklist_items_old"))
     db = SessionLocal()
     try:
         uc = UC(name="Dup")
         db.add(uc)
         db.flush()
-        try:
-            db.add_all([ChecklistItem(use_case_id=uc.id, stage="Scope", title="Business Context", status="Open"), ChecklistItem(use_case_id=uc.id, stage="Scope", title="Business Context", status="Done")])
-            db.commit()
-        except Exception:
-            db.rollback()
-            pytest.skip("unique constraint is enforced at the table level")
-        removed = dedupe_checklists(db)
-        assert removed == 1
+        db.add_all([ChecklistItem(use_case_id=uc.id, stage="Scope", title="Business Context", status="Open"), ChecklistItem(use_case_id=uc.id, stage="Scope", title="Business Context", status="Done")])
+        db.commit()
+        assert dedupe_checklists(db) == 1
         remaining = db.query(ChecklistItem).filter_by(use_case_id=uc.id).all()
         assert len(remaining) == 1 and remaining[0].status == "Done"
     finally:

@@ -6,6 +6,7 @@
     "dev:web": "npm run dev --prefix frontend",
     "build:web": "npm run build --prefix frontend",
     "test": "PYTHONPATH=backend python3 -m pytest -q",
-    "test:web": "npm test --prefix frontend"
+    "test:web": "npm test --prefix frontend",
+    "test:e2e": "npm run e2e --prefix frontend"
   }
 }
