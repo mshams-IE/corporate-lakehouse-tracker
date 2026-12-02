@@ -1,51 +1,86 @@
-# Corporate Lakehouse: AI Use Case Command Center
+# AI Use Case Command Center
 
-Platform manager workspace for end-to-end use case lifecycle, proactive alerts, Copilot, Excel import/export, and SteerCo reporting on **Cloudera AI Workbench** with **Cloudera AI Inference**.
+A workspace for platform managers to run the whole use case lifecycle on **Cloudera AI Workbench**, with **Cloudera AI Inference** as the language model. It replaces the tracking spreadsheet: one place to see every use case, what needs attention today, who has capacity, and what to say at the SteerCo.
+
+Lifecycle: Intake, Qualify, Scope, Discover, Design, Build, Deploy, Live, plus On hold and Rejected. Stages, SLAs, exit criteria and checklists are editable in Settings.
+
+## What you can do
+
+| Page | What it is for |
+| --- | --- |
+| **Today** | AI brief with cited sources, ranked attention inbox with one-click fixes, KPI trends, pipeline funnel, next 14 days. |
+| **Portfolio** | Editable grid (inline and bulk edit, saved views, custom columns), drag-and-drop board with stage gates, timeline, Excel import wizard and export, new use case from an email or notes with duplicate detection. |
+| **Use case** | Stage stepper with SLA clock, gate checks with a recorded reason to override, checklist, actions, dependencies, effort, architecture editor (React Flow, SVG, draw.io and PowerPoint export), full activity feed. |
+| **Team and capacity** | Weekly heat map, effort entries, capacity-aware replanning with preview and apply. |
+| **Insights** | AI analysis of delivery risk, sequence and capacity, and reusable data products. Every finding links to its use cases. |
+| **Reports** | Weekly status and SteerCo packs drafted from live data, editable, exported to PowerPoint, Excel or HTML, with a "since last SteerCo" comparison. |
+| **Copilot** (`Ctrl/Cmd+K`) | Streaming answers grounded in your data, plain-language changes with a reviewable preview, and update-from-meeting-notes with an approval queue. |
+| **Settings** | Lifecycle editors, alert thresholds, people and roles, custom fields, reference architecture, legacy import, backup download. |
+
+Everything works without a model (rules-based fallbacks, labelled as such). With a model configured, AI output is validated against your records before it is shown or saved.
 
 ## Deploy on Cloudera AI (AMP)
 
 1. Import this repository as an Applied ML Prototype (`.project-metadata.yaml`).
 2. Set project environment variables:
-   - `CAII_BASE_URL` — inference endpoint base URL ending in `/v1` (from endpoint details in the AI Inference UI).
-   - `CAII_MODEL` — model name from the same page.
-   - `TRACKER_MANAGERS` — comma-separated Workbench usernames with manager rights.
-3. Run import tasks: **Install dependencies**, then **Initialize database**.
-4. Start the **Use Case Command Center** application (binds `127.0.0.1` on `CDSW_APP_PORT`).
-5. Optional: schedule the **Weekly digest** job with email attachments (`reports/outbox/latest/digest.html`, `portfolio.xlsx`). Configure SMTP under Admin → Settings.
+   - `CAII_BASE_URL`: inference endpoint base URL ending in `/v1`, from the endpoint details page.
+   - `CAII_MODEL`: model name from the same page.
+   - `TRACKER_MANAGERS`: comma-separated Workbench usernames who manage the portfolio. They are always Managers.
+   - Optional: `CAII_EMBED_BASE_URL` and `CAII_EMBED_MODEL` for embedding-based duplicate detection.
+3. Run the **Install dependencies** and **Initialize database** tasks. Initialization applies Alembic migrations and seeds the default lifecycle.
+4. Start the **Use Case Command Center** application. It binds `127.0.0.1` on `CDSW_APP_PORT` and relies on Workbench authentication (`bypass_authentication: false`).
+5. Open Settings, then Data, to load demo data into an empty workspace or import a legacy workspace file.
+6. Optional weekly digest: run `python cml/configure_jobs.py` from a Workbench session (set `DIGEST_RECIPIENTS` to a comma-separated list). It creates or updates the scheduled Jobs in place.
 
-JWT authentication to inference uses `/tmp/jwt` inside the application pod. For local development, set `CDP_TOKEN`.
+The scheduled job renders the digest, a portfolio workbook and a SteerCo deck to `data/reports/outbox/latest/`. Delivery is a separate Job (`cml/deliver_digest.py`) that attaches those files; it never opens the database.
+
+### Roles
+
+Roles come from Workbench identity headers (`Remote-User`, `Remote-User-Perm`):
+
+| Role | Source | Can |
+| --- | --- | --- |
+| Viewer | Workbench read-only access | Read everything, ask Copilot, export, preview changes. |
+| Contributor | Workbench read-write access | Viewer plus edit records, checklists, actions, effort, reports, and apply Copilot changes. |
+| Manager | `TRACKER_MANAGERS` or a Settings override | Contributor plus move stages, pause or reject, import, edit lifecycle, roles and the team, delete, approve architectures. |
+
+Every write requires the `X-Tracker-Write: 1` header and a same-origin `Origin`, which protects against cross-site requests. Stage overrides, pausing and rejecting require a reason, which is stored in the audit trail and shown in the activity feed.
+
+### AI connection
+
+The app reads the Workbench JWT from `/tmp/jwt` on every call, so token rotation is picked up. For local development set `CDP_TOKEN`. Structured output uses JSON schema and falls back to guided JSON and then plain parsing. Requests are limited by `CAII_MAX_CONCURRENCY` (default 4) with backoff on 429 and 503. Settings, General has a connection test.
 
 ## Local development
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
-export TRACKER_DATA_DIR=data CDP_TOKEN=... CAII_BASE_URL=... CAII_MODEL=...
+cd frontend && npm ci && npm run build && cd ..
+
+export TRACKER_DEV_MODE=1 TRACKER_DATA_DIR=data     # dev mode signs you in as a local Manager
+# optional: CAII_BASE_URL=... CAII_MODEL=... CDP_TOKEN=...
 python cml/init_db.py
-cd frontend && npm install && npm run build
-cd .. && uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000`. API only if the frontend build is missing.
+Open `http://127.0.0.1:8000`. `TRACKER_DEV_MODE` must not be set in a deployment: without it, requests that lack a Workbench identity get a 401.
 
-## Platform manager quick guide
+For frontend work, run the API as above and `npm run dev --prefix frontend` (proxies `/api` to port 8000).
 
-- **Today** — morning brief, ranked attention inbox, KPI tiles.
-- **Portfolio** — spreadsheet grid, pipeline board, Excel export; import and smart intake under **Settings**.
-- **Use case** — stage gates, checklist, log updates (AI or local rules).
-- **Reports** — weekly draft and PowerPoint export; digest files for email jobs.
-- **Team & capacity** — budget and allocations; replan via API (`/api/replan/simulate`).
-- **Copilot** — `Ctrl+K` or sidebar; grounded Q&A when inference is configured.
+Database changes go through Alembic (`alembic revision --autogenerate -m "..."`), applied automatically on startup and by `cml/init_db.py`.
 
-## Migrate from the legacy tracker
+## Migrate from the previous tracker
 
-Settings → paste `workspace.json` from the previous deployment (`.local/workspace.json` or exported state). Mapping: Qualification→Qualify, Negotiation→Scope, Develop→Build, commissioned→Live, Deferred→On hold, Declined→Rejected.
+Settings, Data: choose the exported workspace JSON file. You see counts and map each person's email to a Workbench username before importing. Stages map Qualification to Qualify, Negotiation to Scope, Develop to Build, commissioned to Live, Deferred to On hold and Declined to Rejected.
+
+For spreadsheets, use Portfolio, Import: upload `.xlsx` or `.csv`, check the column mapping and value normalization, review the validated preview, then commit as one audited change.
 
 ## Tests
 
 ```bash
-pytest -q
-cd frontend && npm test
+npm test                          # backend: pytest (security, records, imports, AI, reports, migrations)
+npm run test:web                  # frontend: Vitest unit and component tests
+npm run test:e2e                  # Playwright walkthrough against demo data (first run: cd frontend && npx playwright install chromium)
 ```
 
-Prebuilt static assets are committed under `backend/app/static/` so Workbench does not require Node.js at runtime. CI rebuilds them from `frontend/`.
+CI runs all three, a TypeScript check, and verifies that the committed bundle in `backend/app/static/` matches a fresh build. After changing anything under `frontend/`, run `npm run build --prefix frontend` and commit the result so Workbench does not need Node.js at runtime.
