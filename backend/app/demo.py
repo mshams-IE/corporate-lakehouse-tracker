@@ -130,8 +130,15 @@ def load_demo(db: Session, today: date | None = None) -> bool:
 
     steerco_end = today - timedelta(days=15)
     db.add(Report(id="steerco-prev", name="SteerCo review", start=steerco_end - timedelta(days=14), end=steerco_end, status="SteerCo", kind="steerco", body="Previous SteerCo baseline.", refs=[]))
+    note = "SAP BW access still pending from the source team."
     db.add(MeetingReview(id="mtg1", name="Weekly standup", source_text="CRM ingestion is blocked waiting for SAP access.", mode="Local rules", at=_ago(1), items=[
-        {"id": new_id(), "use_case_id": "uc1", "kind": "note", "title": "Source Inventory", "field": "notes", "before": "", "after": "SAP BW access still pending from the source team.", "quote": "CRM ingestion is blocked waiting for SAP access.", "decision": "Pending"}]))
+        {"id": new_id(), "use_case_id": "uc1", "use_case_name": "CRM document pipeline", "kind": "note", "title": "Progress note", "field": "note", "before": "", "after": note, "quote": "CRM ingestion is blocked waiting for SAP access.", "time": "", "op": {"op": "log_note", "use_case_id": "uc1", "text": note}, "decision": "Pending", "raw": {"use_case_id": "uc1", "kind": "note", "after": note, "quote": "CRM ingestion is blocked waiting for SAP access."}}]))
+    for days, who, what, uc_id, path, before, after in [
+        (21, "Ahmed Hassan", "Advanced CRM document pipeline: Design to Build", "uc1", "stage", "Design", "Build"),
+        (9, "Sara Khan", "Advanced Standards document ingestion: Design to Build", "uc3", "stage", "Design", "Build"),
+        (4, "local-manager", "Updated CRM document pipeline", "uc1", "health", "On track", "At risk"),
+    ]:
+        db.add(AuditLog(id=new_id(), at=_ago(days), who=who, what=what, use_case_ids=[uc_id], changes=[{"path": f"use_cases/{uc_id}/{path}", "before": before, "after": after}]))
     db.add(AuditLog(id=new_id(), at=_ago(3), who="local-manager", what="Demo workspace loaded", use_case_ids=[], changes=[]))
     db.commit()
 
