@@ -13,9 +13,10 @@ from app.ai.inference import InferenceError, complete, connection_info
 from app.auth import CurrentUser, contributor, get_current_user, manager
 from app.config import get_settings
 from app.database import get_db
-from app.models import Report, Role, UseCase
+from app.models import Report, ReportTemplate, Role, UseCase
 from app.reports.pptx_export import build_deck
 from app.services.audit import log_change
+from app.services import report_fill
 from app.services.excel_io import _style_header, export_xlsx, safe_cell
 from app.services.metrics import record_snapshot, steerco_delta
 from app.services.records import ConflictError
@@ -260,6 +261,65 @@ def export_report(report_id: str, fmt: str, detail: str = "summary", db: Session
     else:
         raise HTTPException(404, "Unknown export format")
     return Response(data, media_type=media, headers={"Content-Disposition": f'attachment; filename="{slug}.{fmt}"'})
+
+
+class FillItemIn(BaseModel):
+    slot: str = Field(max_length=200)
+    text: str | None = Field(default=None, max_length=2000)
+    rows: list[list[str]] | None = Field(default=None, max_length=400)
+    sources: list[str] = Field(default_factory=list, max_length=40)
+
+
+class RepeatCaseIn(BaseModel):
+    use_case_id: str
+    items: list[FillItemIn] = Field(default_factory=list, max_length=200)
+
+
+class RepeatIn(BaseModel):
+    slide: int
+    cases: list[RepeatCaseIn] = Field(default_factory=list, max_length=30)
+
+
+class FillPreviewIn(BaseModel):
+    template_id: str
+
+
+class FillIn(BaseModel):
+    template_id: str
+    items: list[FillItemIn] = Field(default_factory=list, max_length=300)
+    repeat: list[RepeatIn] = Field(default_factory=list, max_length=10)
+
+
+def _report_and_template(db: Session, report_id: str, template_id: str) -> tuple[Report, ReportTemplate]:
+    r = db.get(Report, report_id)
+    if not r:
+        raise HTTPException(404, "Report not found")
+    t = db.get(ReportTemplate, template_id)
+    if not t:
+        raise HTTPException(404, "Template not found")
+    return r, t
+
+
+@router.post("/reports/{report_id}/fill/preview")
+async def fill_preview(report_id: str, body: FillPreviewIn, user: CurrentUser = Depends(contributor), db: Session = Depends(get_db)):
+    r, t = _report_and_template(db, report_id, body.template_id)
+    result = await report_fill.preview(db, r, t)
+    log_change(db, user.username, f"Previewed template fill '{t.name}' for report '{r.name}'", [])
+    db.commit()
+    return result
+
+
+@router.post("/reports/{report_id}/fill")
+def fill_report(report_id: str, body: FillIn, user: CurrentUser = Depends(contributor), db: Session = Depends(get_db)):
+    r, t = _report_and_template(db, report_id, body.template_id)
+    try:
+        data = report_fill.build_file(db, r, t, [i.model_dump() for i in body.items], [x.model_dump() for x in body.repeat])
+    except report_fill.FillError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    log_change(db, user.username, f"Filled template '{t.name}' from report '{r.name}'", [{"path": f"reports/{r.id}/fill", "before": None, "after": f"{len(body.items)} slots"}])
+    db.commit()
+    slug = "".join(ch if ch.isalnum() else "-" for ch in r.name).strip("-").lower()[:50] or "report"
+    return Response(data, media_type=report_fill.tf.MEDIA[t.kind], headers={"Content-Disposition": f'attachment; filename="{slug}-filled.{t.kind}"'})
 
 
 @router.get("/digest")

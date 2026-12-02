@@ -242,7 +242,7 @@ def inspect_xlsx(raw: bytes) -> dict:
                     continue
                 c += 1
         for r in range(1, max_row + 1):
-            for c in range(1, max_col):
+            for c in range(1, min(max_col + 1, MAX_SCAN_COLS + 1)):
                 label = ws.cell(r, c)
                 target = ws.cell(r, c + 1)
                 if (r, c) in claimed or (r, c + 1) in claimed or not _is_text(label) or len(str(label.value)) > 120:
