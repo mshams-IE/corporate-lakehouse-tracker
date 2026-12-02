@@ -76,6 +76,8 @@ Every write requires the `X-Tracker-Write: 1` header and a same-origin `Origin`,
 
 The app reads the Workbench JWT from `/tmp/jwt` on every call, so token rotation is picked up. For local development set `CDP_TOKEN`. Structured output uses JSON schema and falls back to guided JSON and then plain parsing. Requests are limited by `CAII_MAX_CONCURRENCY` (default 4) with backoff on 429 and 503. Settings, General has a connection test.
 
+Some CAI/Nemotron endpoints return an empty string `content` and put the answer in `content` part arrays or `reasoning_content`; the client normalizes those shapes before the connection test or Copilot runs.
+
 ## Local development
 
 ```bash

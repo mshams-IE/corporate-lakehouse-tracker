@@ -1,0 +1,16 @@
+{
+  "id": "chatcmpl-demo",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "reasoning_content": "User asked for one word; reply OK.",
+        "content_parts": null
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

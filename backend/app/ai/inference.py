@@ -106,6 +106,118 @@ async def _post(client: httpx.AsyncClient, url: str, body: dict) -> httpx.Respon
         return resp
 
 
+_REASONING_KEYS = ("reasoning_content", "reasoning", "reasoning_text", "thinking", "thought")
+
+
+def _text_from_part(part: Any) -> str:
+    if isinstance(part, str):
+        return part
+    if isinstance(part, dict):
+        for key in ("text", "content", "output", "value"):
+            val = part.get(key)
+            if isinstance(val, str):
+                return val
+        if isinstance(part.get("type"), str):
+            nested = part.get(part["type"])
+            if isinstance(nested, str):
+                return nested
+    return ""
+
+
+def _text_from_content_field(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        chunks = [_text_from_part(p).strip() for p in content]
+        return "\n".join(c for c in chunks if c)
+    return ""
+
+
+def _text_from_reasoning_fields(message: dict) -> str:
+    chunks: list[str] = []
+    for key in _REASONING_KEYS:
+        val = message.get(key)
+        if isinstance(val, str) and val.strip():
+            chunks.append(val.strip())
+        elif isinstance(val, list):
+            for part in val:
+                t = _text_from_part(part).strip()
+                if t:
+                    chunks.append(t)
+    return "\n".join(chunks)
+
+
+def _extract_completion_text(choice_or_message: Any, *, strip: bool = True) -> str:
+    """Read assistant text from OpenAI-style choices, messages, or stream deltas."""
+    if not isinstance(choice_or_message, dict):
+        return ""
+
+    def _finish(text: str) -> str:
+        if not text:
+            return ""
+        return text.strip() if strip else text
+
+    container = choice_or_message
+    message = choice_or_message
+    if "message" in choice_or_message:
+        message = choice_or_message["message"]
+    elif "delta" in choice_or_message:
+        message = choice_or_message["delta"]
+
+    legacy_text = choice_or_message.get("text")
+    if isinstance(legacy_text, str) and legacy_text:
+        return _finish(legacy_text)
+
+    raw_content = message.get("content")
+    if isinstance(raw_content, str):
+        if raw_content or not strip:
+            return _finish(raw_content)
+    else:
+        answer = _text_from_content_field(raw_content)
+        if answer or (not strip and raw_content):
+            return _finish(answer)
+
+    reasoning = _text_from_reasoning_fields(message)
+    if reasoning.strip():
+        return _finish(reasoning)
+
+    for key in ("output", "generated_text", "completion"):
+        val = container.get(key) if key in container else message.get(key)
+        if isinstance(val, str) and val:
+            return _finish(val)
+
+    return ""
+
+
+def _completion_shape_hint(data: dict) -> str:
+    """Summarize a chat-completion body for debugging (no credentials or raw payloads)."""
+    try:
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            return "response had no choices"
+        first = choices[0] if isinstance(choices[0], dict) else {}
+        msg = first.get("message") or first.get("delta") or {}
+        if not isinstance(msg, dict):
+            return "choice had no message object"
+        keys = sorted(k for k in msg if k != "role")
+        content = msg.get("content")
+        hint = f"message keys={keys}, content_type={type(content).__name__}"
+        if isinstance(content, list):
+            kinds = []
+            for part in content[:6]:
+                if isinstance(part, dict):
+                    kinds.append(part.get("type") or sorted(part.keys())[:3])
+                else:
+                    kinds.append(type(part).__name__)
+            hint += f", content_parts={kinds}"
+        present = [k for k in (*_REASONING_KEYS, "text") if msg.get(k) or first.get(k)]
+        if present:
+            hint += f", also_present={present}"
+        return hint
+    except (TypeError, AttributeError):
+        return "could not summarize response shape"
+
+
 def _chat_attempts(body: dict, schema: dict | None) -> list[dict]:
     attempts: list[dict] = []
     if schema:
@@ -131,13 +243,16 @@ async def complete(messages: list[dict], *, schema: dict | None = None, max_toke
                     last = _hint(resp.status_code)
                     logger.info("Inference attempt failed with HTTP %s", resp.status_code)
                     continue
+                payload = resp.json()
                 try:
-                    content = resp.json()["choices"][0]["message"]["content"]
-                except (KeyError, IndexError, ValueError, TypeError):
-                    content = None
-                if isinstance(content, str) and content.strip():
+                    choice = payload["choices"][0]
+                except (KeyError, IndexError, TypeError):
+                    last = f"Empty completion from model ({_completion_shape_hint(payload)})."
+                    continue
+                content = _extract_completion_text(choice)
+                if content.strip():
                     return content.strip()
-                last = "Empty completion from model."
+                last = f"Empty completion from model ({_completion_shape_hint(payload)})."
             raise InferenceError(last or "Inference failed.", 502)
 
 
@@ -208,8 +323,9 @@ async def stream_complete(messages: list[dict], max_tokens: int = 2048) -> Async
                         if payload == "[DONE]":
                             break
                         try:
-                            delta = json.loads(payload).get("choices", [{}])[0].get("delta", {}).get("content")
-                        except (json.JSONDecodeError, IndexError, AttributeError):
+                            chunk = json.loads(payload).get("choices", [{}])[0]
+                            delta = _extract_completion_text(chunk, strip=False)
+                        except (json.JSONDecodeError, IndexError, AttributeError, TypeError):
                             continue
                         if delta:
                             yield delta

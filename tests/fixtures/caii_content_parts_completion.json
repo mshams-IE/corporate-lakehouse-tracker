@@ -1,0 +1,16 @@
+{
+  "id": "chatcmpl-demo",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {"type": "text", "text": "OK"}
+        ]
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}
