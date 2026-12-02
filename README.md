@@ -49,7 +49,7 @@ This repo **is** the AMP: `.project-metadata.yaml` at the root tells Cloudera AI
 
 No separate install or init jobs are required after launch. For troubleshooting only: `python cml/bootstrap_amp.py`, `python cml/init_db.py`, or `python cml/install_deps.py`.
 
-AMP job scripts resolve the project root via `cml/paths.py` (current working directory or `CDSW_WORKING_DIRECTORY`), so they work when Workbench runs them as a session job rather than `python cml/...` with a normal `__file__`.
+AMP job scripts resolve the project root via `cml/paths.py` (current working directory or `CDSW_WORKING_DIRECTORY`), so they work when Workbench runs them as a session job rather than `python cml/...` with a normal `__file__`. The application start script (`cml/start_app.py`) detects an IPython/notebook event loop and launches `uvicorn` in a child process so `asyncio.run()` is not invoked inside the kernel.
 
 The scheduled job renders the digest, a portfolio workbook and a SteerCo deck to `data/reports/outbox/latest/`. Delivery is a separate Job (`cml/deliver_digest.py`) that attaches those files; it never opens the database.
 
