@@ -13,7 +13,7 @@ from app.ai.inference import InferenceError, complete, connection_info
 from app.auth import CurrentUser, get_current_user, manager
 from app.config import get_settings
 from app.database import get_db
-from app.demo import load_demo
+from app.demo import is_demo_workspace, load_demo
 from app.models import (
     ActionItem,
     AdvisoryCache,
@@ -56,6 +56,7 @@ def get_state(user: CurrentUser = Depends(get_current_user), db: Session = Depen
         "as_of": ws.as_of.isoformat() if ws and ws.as_of else date.today().isoformat(),
         "dev_mode": get_settings().tracker_dev_mode,
         "has_data": db.query(UseCase.id).first() is not None,
+        "is_demo": is_demo_workspace(db),
     }
 
 
@@ -227,13 +228,31 @@ class ClearIn(BaseModel):
     confirm: str
 
 
+def _purge_workspace_records(db: Session) -> None:
+    for model in WORKSPACE_RECORDS:
+        db.query(model).delete(synchronize_session=False)
+
+
+@router.post("/settings/clear-demo")
+def clear_demo_data(user: CurrentUser = Depends(manager), db: Session = Depends(get_db)):
+    """Remove the sample pack only. Refused if any record was added or removed compared with a fresh demo load."""
+    if not is_demo_workspace(db):
+        raise HTTPException(
+            409,
+            "This workspace is not the unchanged demo pack (extra or missing use cases, or team changes). Use Clear workspace if you want to remove everything.",
+        )
+    _purge_workspace_records(db)
+    log_change(db, user.username, "Cleared demo data", [])
+    db.commit()
+    return {"ok": True}
+
+
 @router.post("/settings/clear-workspace")
 def clear_workspace(body: ClearIn, user: CurrentUser = Depends(manager), db: Session = Depends(get_db)):
     """Remove every record (use cases, team, effort, reports, templates, history). Lifecycle, roles, blueprint and custom field definitions stay."""
     if body.confirm != "CLEAR":
         raise HTTPException(400, "Type CLEAR to confirm.")
-    for model in WORKSPACE_RECORDS:
-        db.query(model).delete(synchronize_session=False)
+    _purge_workspace_records(db)
     log_change(db, user.username, "Cleared the workspace: all use cases, team, effort, reports, templates and history removed", [])
     db.commit()
     return {"ok": True}

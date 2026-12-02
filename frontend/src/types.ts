@@ -10,6 +10,7 @@ export interface AppState {
   as_of: string;
   dev_mode: boolean;
   has_data: boolean;
+  is_demo: boolean;
 }
 
 export interface AiInfo {

@@ -44,3 +44,19 @@ test('Settings: clear workspace needs the CLEAR confirmation, then the demo can 
   expect(state.has_data).toBe(false);
   await expect(page.getByRole('button', {name: 'Load demo data'})).toBeEnabled();
 });
+
+test('Settings: clear demo data removes only the sample pack', async ({page, request}) => {
+  const load = await request.post('/api/settings/demo', {headers: {...WRITE, Origin: ORIGIN}});
+  expect(load.ok()).toBeTruthy();
+  await page.goto('/settings');
+  await page.getByRole('tab', {name: 'Data'}).click();
+  await expect(page.getByLabel('Current data is the sample demo pack')).toBeChecked();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', {name: 'Clear demo data'}).click();
+  await expect(page.getByText('Demo data removed')).toBeVisible();
+  expect((await portfolio(request)).rows).toHaveLength(0);
+  const state = await (await request.get('/api/state')).json();
+  expect(state.has_data).toBe(false);
+  expect(state.is_demo).toBe(false);
+  await expect(page.getByRole('button', {name: 'Load demo data'})).toBeEnabled();
+});

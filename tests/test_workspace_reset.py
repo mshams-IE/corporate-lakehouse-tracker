@@ -66,3 +66,28 @@ def test_clear_workspace_removes_records_and_keeps_configuration(demo):
     assert {"username": "lead", "role": "Contributor", "email": ""} in after["members"]
     assert demo.post("/api/settings/demo").status_code == 200
     assert len(case_ids(demo)) > 0
+
+
+def test_state_flags_demo_pack(demo):
+    state = demo.get("/api/state").json()
+    assert state["has_data"] is True and state["is_demo"] is True
+
+
+def test_clear_demo_removes_pack_and_allows_reload(demo):
+    assert demo.post("/api/settings/clear-demo").status_code == 200
+    state = demo.get("/api/state").json()
+    assert state["has_data"] is False and state["is_demo"] is False
+    assert case_ids(demo) == []
+    with SessionLocal() as db:
+        assert [a.what for a in db.query(AuditLog).all()] == ["Cleared demo data"]
+    assert demo.post("/api/settings/demo").status_code == 200
+    assert demo.get("/api/state").json()["is_demo"] is True
+
+
+def test_clear_demo_refused_after_any_change(demo, as_user):
+    contributor = as_user("c", perm="RW")
+    assert contributor.post("/api/settings/clear-demo").status_code == 403
+    assert demo.delete(f"/api/use-cases/{case_ids(demo)[0]}").status_code == 200
+    assert demo.get("/api/state").json()["is_demo"] is False
+    res = demo.post("/api/settings/clear-demo")
+    assert res.status_code == 409 and "unchanged demo pack" in res.json()["detail"]

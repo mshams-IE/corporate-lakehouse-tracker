@@ -165,3 +165,17 @@ def load_demo(db: Session, today: date | None = None) -> bool:
     db.commit()
     record_snapshot(db, today)
     return True
+
+
+DEMO_USE_CASE_IDS = frozenset(f"uc{i}" for i in range(1, 10))
+DEMO_RESOURCE_IDS = frozenset({"ah", "db", "sk", "of"})
+
+
+def is_demo_workspace(db: Session) -> bool:
+    """True when the workspace still matches the sample pack (fixed use-case and team ids, nothing extra)."""
+    uc_ids = {uc.id for uc in db.query(UseCase.id).all()}
+    if not uc_ids or uc_ids != DEMO_USE_CASE_IDS:
+        return False
+    if {r.id for r in db.query(Resource).all()} != DEMO_RESOURCE_IDS:
+        return False
+    return db.query(UseCase).filter(UseCase.illustrative.is_(False)).count() == 0

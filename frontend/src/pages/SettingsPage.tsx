@@ -394,6 +394,7 @@ function DataTab() {
     },
   });
   const demo = useAction(() => post('/api/settings/demo'), {ok: 'Demo data loaded'});
+  const clearDemo = useAction(() => post('/api/settings/clear-demo'), {ok: 'Demo data removed'});
   const [clearOpen, setClearOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const clear = useAction(() => post('/api/settings/clear-workspace', {confirm: confirmText}), {
@@ -471,12 +472,30 @@ function DataTab() {
       <Paper withBorder p="md">
         <Title order={5}>Demo data</Title>
         <Text size="sm" c="dimmed">
-          Loads sample use cases, team, effort and reports so you can explore. Only possible while the workspace is empty.
+          Loads sample use cases, team, effort and reports so you can explore. Only possible while the workspace is empty. If you have not changed the pack, you can remove it here without clearing lifecycle, roles or custom fields.
         </Text>
         <Switch mt="xs" label="Workspace is empty" checked={state ? !state.has_data : false} readOnly />
-        <Button mt="xs" variant="default" disabled={!can.manager || !!state?.has_data} loading={demo.isPending} onClick={() => demo.mutate(undefined)}>
-          Load demo data
-        </Button>
+        {state?.is_demo && (
+          <Switch mt="xs" label="Current data is the sample demo pack" checked readOnly />
+        )}
+        <Group mt="xs" gap="xs">
+          <Button variant="default" disabled={!can.manager || !!state?.has_data} loading={demo.isPending} onClick={() => demo.mutate(undefined)}>
+            Load demo data
+          </Button>
+          <Button
+            color="red"
+            variant="light"
+            disabled={!can.manager || !state?.is_demo}
+            loading={clearDemo.isPending}
+            onClick={() => {
+              if (window.confirm('Remove all demo use cases, team, effort, reports and history? Lifecycle, roles and custom fields stay. You can load demo data again afterwards.')) {
+                clearDemo.mutate(undefined);
+              }
+            }}
+          >
+            Clear demo data
+          </Button>
+        </Group>
       </Paper>
       <Paper withBorder p="md">
         <Title order={5} c="red">
