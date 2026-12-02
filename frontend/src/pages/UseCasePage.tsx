@@ -1,5 +1,5 @@
 import {Alert, Anchor, Badge, Box, Button, Card, Checkbox, Group, List, Menu, Modal, NumberInput, Paper, RingProgress, ScrollArea, SegmentedControl, Select, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip} from '@mantine/core';
-import {IconArrowRight, IconChevronDown, IconPlayerPause, IconPlayerPlay, IconSend, IconTrash, IconX} from '@tabler/icons-react';
+import {IconArrowRight, IconChevronDown, IconFileText, IconPlayerPause, IconPlayerPlay, IconSend, IconTrash, IconX} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
 import {Link, useNavigate, useParams} from 'react-router-dom';
@@ -46,6 +46,7 @@ export function UseCasePage() {
   const setState = useAction((p: {state: string; reason?: string}) => post(`/api/use-cases/${id}/state`, p), {ok: 'State updated', onDone: () => setStateModal(null)});
   const acceptHealth = useAction(() => post(`/api/use-cases/${id}/health/accept`), {ok: 'Health updated'});
   const remove = useAction(() => del(`/api/use-cases/${id}`), {ok: 'Use case deleted', onDone: () => navigate('/portfolio')});
+  const caseReport = useAction(() => post<{id: string}>('/api/reports/draft', {kind: 'weekly', use_case_id: id}), {ok: 'Report drafted', onDone: (r) => navigate(`/reports?report=${r.id}`)});
   const stakeholder = useAction(() => post<{message: string; mode: string}>(`/api/use-cases/${id}/stakeholder-update`), {silent: false, onDone: (r) => setUpdate(r)});
 
   if (isLoading) return <Loading />;
@@ -89,6 +90,11 @@ export function UseCasePage() {
           <Button variant="default" leftSection={<IconSend size={16} />} loading={stakeholder.isPending} onClick={() => stakeholder.mutate(undefined)}>
             Draft update
           </Button>
+          {can.contributor && (
+            <Button variant="default" leftSection={<IconFileText size={16} />} loading={caseReport.isPending} onClick={() => caseReport.mutate(undefined)}>
+              Report on this use case
+            </Button>
+          )}
           {can.manager && uc.state === 'Active' && data.next_stage && (
             <Button rightSection={<IconArrowRight size={16} />} onClick={advance}>
               Advance to {data.next_stage}

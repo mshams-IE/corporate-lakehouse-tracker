@@ -1,21 +1,28 @@
-import {Alert, Badge, Button, Group, Modal, Paper, ScrollArea, Select, SimpleGrid, Stack, Switch, Tabs, Text, Textarea, TextInput, Title} from '@mantine/core';
-import {IconDownload, IconPlus} from '@tabler/icons-react';
+import {Alert, Badge, Button, FileButton, Group, Menu, Modal, Paper, ScrollArea, SegmentedControl, Select, SimpleGrid, Stack, Switch, Tabs, Text, Textarea, TextInput, Title} from '@mantine/core';
+import {IconChevronDown, IconDownload, IconPlus, IconTrash, IconUpload} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
-import {Link} from 'react-router-dom';
-import {del, download, get, post, put} from '../api';
+import {Link, useSearchParams} from 'react-router-dom';
+import {del, download, get, post, put, upload} from '../api';
+import {TemplateFillDialog} from '../components/TemplateFillDialog';
 import {EmptyState, ErrorBox, Loading, ModeTag, PageHeader, CitedText} from '../components/ui';
 import {ago, fmtDate, isoToday} from '../lib/format';
-import {notifyError, useAction, useCan} from '../lib/hooks';
-import type {Report, ReportSummary, SteercoDelta} from '../types';
+import {notifyError, useAction, useCan, useNames, usePortfolio} from '../lib/hooks';
+import type {Report, ReportSummary, ReportTemplate, SteercoDelta} from '../types';
 
 export function ReportsPage() {
   const can = useCan();
   const list = useQuery({queryKey: ['reports'], queryFn: () => get<ReportSummary[]>('/api/reports')});
   const delta = useQuery({queryKey: ['reports-delta'], queryFn: () => get<SteercoDelta>('/api/reports/delta')});
   const info = useQuery({queryKey: ['digest-info'], queryFn: () => get<{path: string; files: {name: string; size: number; modified: string}[]}>('/api/digest/info')});
-  const [selected, setSelected] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(params.get('report'));
   const [drafting, setDrafting] = useState(false);
+  const {cases} = useNames();
+
+  useEffect(() => {
+    if (params.get('report')) setParams({}, {replace: true});
+  }, [params, setParams]);
 
   useEffect(() => {
     if (!selected && list.data?.length) setSelected(list.data[0].id);
@@ -56,8 +63,12 @@ export function ReportsPage() {
                   {r.kind === 'steerco' ? 'SteerCo' : 'Weekly'} · {ago(r.created_at)}
                 </Text>
               </Group>
+              <Badge size="xs" mt={4} variant="outline" color={r.scope === 'use_case' ? 'blue' : 'gray'} data-testid="scope-badge">
+                {r.scope === 'use_case' ? `Use case: ${(r.use_case_id && cases.get(r.use_case_id)) || 'removed'}` : 'Whole portfolio'}
+              </Badge>
             </Paper>
           ))}
+          <TemplateLibrary />
           <Paper withBorder p="sm">
             <Text size="sm" fw={600}>
               Email digest
@@ -92,7 +103,10 @@ function DraftDialog({opened, onClose, onCreated}: {opened: boolean; onClose: ()
   const [end, setEnd] = useState(isoToday());
   const [useAi, setUseAi] = useState(true);
   const [note, setNote] = useState('');
-  const draft = useAction(() => post<Report>('/api/reports/draft', {kind, start: start || null, end: end || null, use_ai: useAi}), {
+  const [scope, setScope] = useState('portfolio');
+  const [caseId, setCaseId] = useState<string | null>(null);
+  const portfolio = usePortfolio();
+  const draft = useAction(() => post<Report>('/api/reports/draft', {kind, start: start || null, end: end || null, use_ai: useAi, use_case_id: scope === 'use_case' ? caseId : null}), {
     ok: 'Draft ready',
     onDone: (r) => {
       onCreated(r.id);
@@ -104,6 +118,22 @@ function DraftDialog({opened, onClose, onCreated}: {opened: boolean; onClose: ()
     <Modal opened={opened} onClose={() => { setNote(''); onClose(); }} title="New report">
       <Stack>
         <Select label="Type" data={[{value: 'weekly', label: 'Weekly status'}, {value: 'steerco', label: 'SteerCo pack'}]} value={kind} onChange={(v) => setKind(v ?? 'weekly')} allowDeselect={false} />
+        <div>
+          <Text size="sm" fw={500} mb={4}>
+            Covers
+          </Text>
+          <SegmentedControl fullWidth value={scope} onChange={setScope} data={[{value: 'portfolio', label: 'Whole portfolio'}, {value: 'use_case', label: 'One use case'}]} aria-label="Report scope" />
+        </div>
+        {scope === 'use_case' && (
+          <Select
+            label="Use case"
+            searchable
+            placeholder="Choose a use case"
+            data={(portfolio.data?.rows ?? []).filter((r) => r.state !== 'Rejected').map((r) => ({value: r.id, label: r.name}))}
+            value={caseId}
+            onChange={setCaseId}
+          />
+        )}
         <Group grow>
           <TextInput type="date" label="From" description="Blank for the default period" value={start} onChange={(e) => setStart(e.currentTarget.value)} />
           <TextInput type="date" label="To" value={end} onChange={(e) => setEnd(e.currentTarget.value)} />
@@ -120,7 +150,7 @@ function DraftDialog({opened, onClose, onCreated}: {opened: boolean; onClose: ()
           </Alert>
         )}
         <Group justify="flex-end">
-          <Button loading={draft.isPending} onClick={() => draft.mutate(undefined)}>
+          <Button loading={draft.isPending} disabled={scope === 'use_case' && !caseId} onClick={() => draft.mutate(undefined)}>
             Draft report
           </Button>
         </Group>
@@ -148,7 +178,9 @@ function ReportEditor({id, delta, onDeleted}: {id: string; delta?: SteercoDelta;
 
   const save = useAction(() => put<Report>(`/api/reports/${id}`, {name, body, status, expected_version: r!.version}), {ok: 'Report saved'});
   const remove = useAction(() => del(`/api/reports/${id}`), {ok: 'Report deleted', onDone: onDeleted});
-  const exportAs = (fmt: string) => download(`/api/reports/${id}/export/${fmt}`, {filename: `${name || 'report'}.${fmt}`}).catch((e) => notifyError(e, 'Export failed'));
+  const [filling, setFilling] = useState(false);
+  const exportAs = (fmt: string, detail = 'summary') =>
+    download(`/api/reports/${id}/export/${fmt}?detail=${detail}`, {filename: `${name || 'report'}${detail === 'full' ? '-full' : ''}.${fmt}`}).catch((e) => notifyError(e, 'Export failed'));
 
   if (query.isLoading) return <Loading />;
   if (query.error || !r) return <ErrorBox error={query.error} />;
@@ -177,13 +209,35 @@ function ReportEditor({id, delta, onDeleted}: {id: string; delta?: SteercoDelta;
           {fmtDate(r.start)} to {fmtDate(r.end)} · version {r.version}
         </Text>
         <ModeTag mode={r.mode} />
+        <Badge size="sm" variant="outline" color={r.scope === 'use_case' ? 'blue' : 'gray'}>
+          {r.scope === 'use_case' ? 'One use case' : 'Whole portfolio'}
+        </Badge>
         {status === 'SteerCo' && <Badge color="teal">Baseline for the next SteerCo comparison</Badge>}
         <Group gap="xs" ml="auto">
-          {['pptx', 'xlsx', 'html'].map((f) => (
-            <Button key={f} size="compact-sm" variant="default" leftSection={<IconDownload size={14} />} onClick={() => void exportAs(f)}>
-              {f === 'pptx' ? 'PowerPoint' : f === 'xlsx' ? 'Excel' : 'HTML'}
-            </Button>
-          ))}
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <Button size="compact-sm" variant="default" leftSection={<IconDownload size={14} />} rightSection={<IconChevronDown size={14} />}>
+                Export
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item onClick={() => void exportAs('pptx')}>PowerPoint</Menu.Item>
+              <Menu.Item onClick={() => void exportAs('xlsx')}>Excel</Menu.Item>
+              <Menu.Item onClick={() => void exportAs('html')}>HTML</Menu.Item>
+              {r.scope === 'portfolio' && (
+                <>
+                  <Menu.Divider />
+                  <Menu.Label>Full pack: summary plus every use case</Menu.Label>
+                  <Menu.Item onClick={() => void exportAs('pptx', 'full')}>Full pack, PowerPoint</Menu.Item>
+                  <Menu.Item onClick={() => void exportAs('xlsx', 'full')}>Full pack, Excel</Menu.Item>
+                </>
+              )}
+              <Menu.Divider />
+              <Menu.Item disabled={!can.contributor} onClick={() => setFilling(true)}>
+                Using a template…
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
           {can.manager && (
             <Button size="compact-sm" color="red" variant="subtle" loading={remove.isPending} onClick={() => remove.mutate(undefined)}>
               Delete
@@ -214,7 +268,58 @@ function ReportEditor({id, delta, onDeleted}: {id: string; delta?: SteercoDelta;
           </Tabs.Panel>
         )}
       </Tabs>
+      <TemplateFillDialog report={{id: r.id, name: r.name, scope: r.scope}} opened={filling} onClose={() => setFilling(false)} />
     </Stack>
+  );
+}
+
+function TemplateLibrary() {
+  const can = useCan();
+  const list = useQuery({queryKey: ['report-templates'], queryFn: () => get<ReportTemplate[]>('/api/report-templates')});
+  const add = useAction((file: File) => upload<ReportTemplate>('/api/report-templates', file), {ok: (t) => `Template '${t.name}' saved (${t.slot_count} places to fill)`});
+  const remove = useAction((id: string) => del(`/api/report-templates/${id}`), {ok: 'Template deleted'});
+  return (
+    <Paper withBorder p="sm" data-testid="template-library">
+      <Group justify="space-between" mb={4}>
+        <Text size="sm" fw={600}>
+          Template library
+        </Text>
+        {can.manager && (
+          <FileButton accept=".pptx,.xlsx" onChange={(f) => f && add.mutate(f)}>
+            {(props) => (
+              <Button {...props} size="compact-xs" variant="light" leftSection={<IconUpload size={12} />} loading={add.isPending} aria-label="Upload template">
+                Upload
+              </Button>
+            )}
+          </FileButton>
+        )}
+      </Group>
+      <Text size="xs" c="dimmed" mb={4}>
+        PowerPoint or Excel files the model fills from a report. No special markup is needed; you review everything before download.
+      </Text>
+      {list.data?.length === 0 && (
+        <Text size="xs" c="dimmed">
+          {can.manager ? 'Upload your first template.' : 'No templates yet. Ask a Manager to upload one.'}
+        </Text>
+      )}
+      {list.data?.map((t) => (
+        <Group key={t.id} justify="space-between" wrap="nowrap" gap={4} data-testid="template-item">
+          <div style={{minWidth: 0}}>
+            <Text size="xs" fw={600} truncate>
+              {t.name}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {t.kind === 'pptx' ? 'PowerPoint' : 'Excel'} · {Math.max(1, Math.round(t.size / 1024))} KB · {t.slot_count} places
+            </Text>
+          </div>
+          {can.manager && (
+            <Button size="compact-xs" variant="subtle" color="red" aria-label={`Delete template ${t.name}`} onClick={() => remove.mutate(t.id)}>
+              <IconTrash size={12} />
+            </Button>
+          )}
+        </Group>
+      ))}
+    </Paper>
   );
 }
 

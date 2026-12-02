@@ -280,6 +280,8 @@ export interface ReportSummary {
   id: string;
   name: string;
   kind: 'weekly' | 'steerco';
+  scope: 'portfolio' | 'use_case';
+  use_case_id: string | null;
   start: string;
   end: string;
   status: 'Draft' | 'Reviewed' | 'SteerCo';
@@ -438,4 +440,50 @@ export interface ImportUpload {
   stages: string[];
   mode: string;
   note: string;
+}
+
+export interface ReportTemplate {
+  id: string;
+  name: string;
+  description: string;
+  kind: 'pptx' | 'xlsx';
+  filename: string;
+  size: number;
+  slot_count: number;
+  uploaded_by: string;
+  created_at: string | null;
+}
+
+export interface FillSlot {
+  id: string;
+  kind: 'text' | 'cell' | 'table';
+  where: string;
+  hint?: string;
+  label?: string;
+  current: string;
+  header?: string[];
+  sample_rows?: string[][];
+  slide?: number | null;
+}
+
+export interface FillItem {
+  slot: string;
+  text: string | null;
+  rows: string[][] | null;
+  sources: string[];
+}
+
+export interface FillRepeat {
+  slide: number;
+  cases: {use_case_id: string; name: string; items: FillItem[]}[];
+}
+
+export interface FillPreview {
+  template: {id: string; name: string; kind: 'pptx' | 'xlsx'};
+  mode: string;
+  note: string;
+  slots: FillSlot[];
+  items: FillItem[];
+  repeat: FillRepeat[];
+  sources: string[];
 }
