@@ -1,23 +1,12 @@
 {
-  "name": "corporate-lakehouse",
+  "name": "corporate-lakehouse-command-center",
   "private": true,
-  "type": "module",
   "scripts": {
-    "start": "node local.mjs",
-    "build": "node build.mjs",
-    "test": "node --test checks.mjs ai-checks.mjs registry-checks.mjs",
-    "build:web": "vite build",
-    "check:web": "tsc --noEmit",
-    "dev:web": "vite"
-  },
-  "dependencies": {
-    "react": "19.2.4",
-    "react-dom": "19.2.4"
-  },
-  "devDependencies": {
-    "vite": "7.3.3",
-    "typescript": "5.9.3",
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3"
+    "dev:api": "uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload",
+    "dev:web": "npm run dev --prefix frontend",
+    "build:web": "npm run build --prefix frontend",
+    "test": "PYTHONPATH=backend python3 -m pytest -q",
+    "test:web": "npm test --prefix frontend",
+    "test:e2e": "npm run e2e --prefix frontend"
   }
 }
