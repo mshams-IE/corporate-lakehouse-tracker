@@ -123,6 +123,61 @@ def bullet_slides(prs, section: str, lines: list[dict], meta: str, warm: bool = 
             _text(s, "Nothing to report.", 0.7, 2.0, 8, 0.5, 16, MUTED)
 
 
+HEALTH_COLOR = {"Green": "238E79", "Amber": "C08B32", "Red": "C0392B"}
+
+
+def _clip(text: str, limit: int) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def case_slide(prs, d: dict, meta: str):
+    s = _new_slide(prs)
+    _header(s, "Use case", _clip(d["name"], 60))
+    _rect(s, 0.45, 1.75, 4.1, 4.95, TINT)
+    health = d["health"]
+    _rect(s, 0.45, 1.75, 0.07, 4.95, HEALTH_COLOR.get(health, "238E79"))
+    rows = [
+        ("Stage", d["stage"] + ("" if d["state"] == "Active" else f" ({d['state']})")),
+        ("Health", health),
+        ("Owner", d["owner"] or "Not set"),
+        ("Sponsor", d["sponsor"] or "Not set"),
+        ("Target", (d["target_date"] + (f" ({d['date_type']})" if d["date_type"] else "")) if d["target_date"] else "Not set"),
+        ("Checklist", f"{d['progress_done']} of {d['progress_total']} steps" if d["progress_total"] else "No checklist"),
+        ("Effort", f"{d['effort_actual']:g} used / {d['effort_planned']:g} planned days"),
+    ]
+    for i, (label, value) in enumerate(rows):
+        y = 1.9 + i * 0.66
+        _text(s, label.upper(), 0.7, y, 3.7, 0.25, 10, MUTED, True)
+        _text(s, _clip(value, 38), 0.7, y + 0.22, 3.7, 0.35, 15, DK1, True)
+    x = 4.9
+    y = 1.75
+    _text(s, "Next milestone", x, y, 7.9, 0.3, 13, A1, True)
+    _text(s, _clip(d["next_milestone"] or "None recorded", 150), x, y + 0.3, 7.9, 0.4, 14, "183E39")
+    y += 0.95
+    _text(s, "This period", x, y, 7.9, 0.3, 13, A1, True)
+    highlights = d["highlights"][:2] or ["No stage changes in this period"]
+    _text(s, "\n".join("•  " + _clip(h, 120) for h in highlights), x, y + 0.3, 7.9, 0.7, 13, "183E39")
+    y += 1.2
+    _text(s, "Open actions", x, y, 7.9, 0.3, 13, A1, True)
+    actions = d["open_actions"]
+    lines = []
+    for a in actions[:4]:
+        who = f", {a['owner']}" if a["owner"] else ""
+        due = f", due {a['due']}" if a["due"] else ""
+        lines.append(f"•  {_clip(a['name'], 70)} ({a['state'].lower()}{who}{due}){' OVERDUE' if a['overdue'] else ''}")
+    if len(actions) > 4:
+        lines.append(f"•  and {len(actions) - 4} more")
+    _text(s, "\n".join(lines) or "None open", x, y + 0.3, 7.9, 1.1, 13, "183E39")
+    y += 1.5
+    _text(s, "Risks and dependencies", x, y, 7.9, 0.3, 13, A3, True)
+    deps = [f"•  {_clip(dep['name'], 70)} ({dep['status'].lower()}, {dep['owner'] or 'no owner'})" for dep in d["dependencies"][:3]]
+    if d["health_reasons"] and d["suggested_health"] != d["health"]:
+        deps.append("•  " + _clip(f"Health looks {d['suggested_health'].lower()}: {'; '.join(d['health_reasons'][:2])}", 120))
+    _text(s, "\n".join(deps) or "None open", x, y + 0.3, 7.9, 0.9, 13, "183E39")
+    return s
+
+
 def architecture_slide(prs, arch: dict, meta: str):
     s = _new_slide(prs)
     _header(s, "Design", f"Architecture: {arch.get('name', '')}")
@@ -154,7 +209,7 @@ def architecture_slide(prs, arch: dict, meta: str):
     _text(s, f"Revision {arch.get('rev', 1)}  ·  {arch.get('status', 'Draft')}  ·  {arch.get('environment', 'Design')}", 0.45, 6.55, 12, 0.3, 11, MUTED)
 
 
-def build_deck(title: str, period: str, structure: dict, ctx: dict | None = None, architectures: list[dict] | None = None) -> bytes:
+def build_deck(title: str, period: str, structure: dict, ctx: dict | None = None, architectures: list[dict] | None = None, details: list[dict] | None = None) -> bytes:
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
@@ -165,6 +220,8 @@ def build_deck(title: str, period: str, structure: dict, ctx: dict | None = None
     for section in structure.get("sections", []):
         warm = section["title"].lower().startswith(("decision", "risk"))
         bullet_slides(prs, section["title"], section["lines"], meta, warm=warm)
+    for detail in details or []:
+        case_slide(prs, detail, meta)
     for arch in architectures or []:
         architecture_slide(prs, arch, meta)
     total = len(prs.slides)

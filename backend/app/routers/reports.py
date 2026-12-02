@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -16,7 +16,7 @@ from app.database import get_db
 from app.models import Report, Role, UseCase
 from app.reports.pptx_export import build_deck
 from app.services.audit import log_change
-from app.services.excel_io import _style_header, export_xlsx
+from app.services.excel_io import _style_header, export_xlsx, safe_cell
 from app.services.metrics import record_snapshot, steerco_delta
 from app.services.records import ConflictError
 from app.services.reports_builder import (
@@ -25,7 +25,9 @@ from app.services.reports_builder import (
     digest_context,
     digest_html,
     local_structure,
+    case_detail,
     parse_body,
+    portfolio_details,
     references,
 )
 
@@ -168,30 +170,89 @@ def _report_html(r: Report) -> str:
     return "".join(parts)
 
 
-def _report_xlsx(db: Session, r: Report) -> bytes:
-    wb = load_workbook(io.BytesIO(export_xlsx(db)))
+def _details_for(db: Session, r: Report, detail: str) -> list[dict]:
+    if r.scope == "use_case":
+        uc = db.get(UseCase, r.use_case_id) if r.use_case_id else None
+        return [case_detail(db, uc, r.start, r.end)] if uc else []
+    return portfolio_details(db, r.start, r.end) if detail == "full" else []
+
+
+def _sheet_name(name: str, used: set[str]) -> str:
+    base = "".join(ch for ch in name if ch not in "[]:*?/\\")[:24].strip() or "Use case"
+    candidate, n = base, 2
+    while candidate.lower() in used:
+        candidate = f"{base[:22]} {n}"
+        n += 1
+    used.add(candidate.lower())
+    return candidate
+
+
+def _case_sheet(wb, d: dict, used: set[str]) -> None:
+    ws = wb.create_sheet(_sheet_name(d["name"], used))
+    ws.append(["Field", "Value"])
+    rows = [
+        ("Use case", d["name"]),
+        ("Summary", d["summary"]),
+        ("Stage", d["stage"]),
+        ("State", d["state"]),
+        ("Health", d["health"]),
+        ("Owner", d["owner"]),
+        ("Sponsor", d["sponsor"]),
+        ("Target date", d["target_date"]),
+        ("Next milestone", d["next_milestone"]),
+        ("Checklist done", f"{d['progress_done']} of {d['progress_total']}"),
+        ("Effort used (days)", d["effort_actual"]),
+        ("Effort planned (days)", d["effort_planned"]),
+    ]
+    rows += [("This period", h) for h in d["highlights"]]
+    rows += [("Open action", f"{a['name']} ({a['state']}, {a['owner'] or 'no owner'}, due {a['due'] or 'n/a'})" + (" OVERDUE" if a["overdue"] else "")) for a in d["open_actions"]]
+    rows += [("Dependency", f"{dep['name']} ({dep['status']}, {dep['owner'] or 'no owner'})") for dep in d["dependencies"]]
+    for field, value in rows:
+        ws.append([field, safe_cell(value)])
+    _style_header(ws, [26, 110])
+
+
+def _report_xlsx(db: Session, r: Report, detail: str = "summary") -> bytes:
+    details = _details_for(db, r, detail)
+    wb = load_workbook(io.BytesIO(export_xlsx(db))) if r.scope == "portfolio" else Workbook()
+    if r.scope != "portfolio":
+        wb.remove(wb.active)
     ws = wb.create_sheet("Report", 0)
     ws.append(["Section", "Statement"])
     for section in parse_body(r.body)["sections"]:
         for line in section["lines"]:
-            ws.append([section["title"], line["text"]])
+            ws.append([safe_cell(section["title"]), safe_cell(line["text"])])
     _style_header(ws, [28, 120])
+    if r.scope == "portfolio" and detail == "full":
+        summary = wb.create_sheet("Status by use case", 1)
+        summary.append(["Use case", "Stage", "State", "Health", "Owner", "Target date", "Checklist done", "Open actions", "Open dependencies", "Next milestone"])
+        for d in details:
+            summary.append([safe_cell(v) for v in (d["name"], d["stage"], d["state"], d["health"], d["owner"], d["target_date"], f"{d['progress_done']} of {d['progress_total']}", len(d["open_actions"]), len(d["dependencies"]), d["next_milestone"])])
+        _style_header(summary, [34, 16, 12, 10, 22, 14, 16, 14, 18, 60])
+    used = {w.title.lower() for w in wb.worksheets}
+    for d in details:
+        _case_sheet(wb, d, used)
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
 
 
 @router.get("/reports/{report_id}/export/{fmt}")
-def export_report(report_id: str, fmt: str, db: Session = Depends(get_db)):
+def export_report(report_id: str, fmt: str, detail: str = "summary", db: Session = Depends(get_db)):
     r = db.get(Report, report_id)
     if not r:
         raise HTTPException(404, "Report not found")
+    if detail not in ("summary", "full"):
+        raise HTTPException(400, "Detail must be summary or full")
     slug = "".join(ch if ch.isalnum() else "-" for ch in r.name).strip("-").lower()[:60] or "report"
+    if detail == "full" and r.scope == "portfolio":
+        slug += "-full"
     if fmt == "pptx":
-        data = build_deck(r.name, f"{r.start.isoformat()} to {r.end.isoformat()}", parse_body(r.body), digest_context(db))
+        ctx = digest_context(db) if r.scope == "portfolio" else None
+        data = build_deck(r.name, f"{r.start.isoformat()} to {r.end.isoformat()}", parse_body(r.body), ctx, details=_details_for(db, r, detail))
         media = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     elif fmt == "xlsx":
-        data = _report_xlsx(db, r)
+        data = _report_xlsx(db, r, detail)
         media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     elif fmt == "html":
         data = _report_html(r).encode()

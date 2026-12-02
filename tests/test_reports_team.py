@@ -67,6 +67,45 @@ def test_scoped_report_uses_model_with_only_that_cases_sources(demo, caii, monke
     assert "single use case" in seen["prompt"] and "Predictive maintenance" not in seen["prompt"]
 
 
+def _deck_text(content: bytes) -> tuple[int, str]:
+    deck = Presentation(io.BytesIO(content))
+    return len(deck.slides), " ".join(sh.text_frame.text for s in deck.slides for sh in s.shapes if sh.has_text_frame)
+
+
+def test_full_pack_adds_one_slide_and_sheet_per_use_case(demo):
+    rep = draft(demo)
+    cases = [r for r in demo.get("/api/portfolio").json()["rows"] if r["state"] != "Rejected"]
+    summary_slides, _ = _deck_text(demo.get(f"/api/reports/{rep['id']}/export/pptx").content)
+    full = demo.get(f"/api/reports/{rep['id']}/export/pptx?detail=full")
+    assert full.status_code == 200 and "-full.pptx" in full.headers["content-disposition"]
+    slides, text = _deck_text(full.content)
+    assert slides == summary_slides + len(cases)
+    assert all(c["name"][:20] in text for c in cases)
+    wb = load_workbook(io.BytesIO(demo.get(f"/api/reports/{rep['id']}/export/xlsx?detail=full").content))
+    assert "Status by use case" in wb.sheetnames
+    assert wb["Status by use case"].max_row == len(cases) + 1
+    assert len(wb.sheetnames) >= len(cases) + 3
+    assert demo.get(f"/api/reports/{rep['id']}/export/pptx?detail=everything").status_code == 400
+
+
+def test_use_case_report_exports_one_case_only(demo):
+    uc = _case(demo, "CRM document pipeline")
+    rep = draft(demo, use_case_id=uc["id"])
+    slides, text = _deck_text(demo.get(f"/api/reports/{rep['id']}/export/pptx").content)
+    assert "Delivery at a glance" not in text and uc["name"][:20] in text
+    assert "Predictive maintenance" not in text
+    wb = load_workbook(io.BytesIO(demo.get(f"/api/reports/{rep['id']}/export/xlsx").content))
+    assert wb.sheetnames[0] == "Report" and len(wb.sheetnames) == 2 and "Portfolio" not in wb.sheetnames
+
+
+def test_report_cells_never_become_formulas(demo):
+    rep = draft(demo)
+    demo.put(f"/api/reports/{rep['id']}", json={"body": "# =HYPERLINK(\"http://evil\")\n\n## Highlights\n- =1+1 {use_cases}\n"})
+    wb = load_workbook(io.BytesIO(demo.get(f"/api/reports/{rep['id']}/export/xlsx").content))
+    cells = [c.value for row in wb["Report"].iter_rows() for c in row if isinstance(c.value, str)]
+    assert not any(v.startswith("=") for v in cells)
+
+
 def test_report_edit_conflict_and_steerco_is_manager_only(demo, as_user):
     rep = draft(demo)
     ok = demo.put(f"/api/reports/{rep['id']}", json={"body": rep["body"] + "\n- Extra line {use_cases}", "expected_version": rep["version"]})

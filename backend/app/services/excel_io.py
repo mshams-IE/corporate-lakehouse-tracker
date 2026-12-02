@@ -346,6 +346,13 @@ EXPORT_COLUMNS = [
 ]
 
 
+def safe_cell(value):
+    """Stop text that Excel would evaluate as a formula from being stored as one."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def _style_header(ws, widths: list[int]) -> None:
     fill = PatternFill("solid", fgColor="0F6B5C")
     for cell in ws[1]:
