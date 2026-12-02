@@ -25,9 +25,17 @@ This repo **is** the AMP: `.project-metadata.yaml` at the root tells Cloudera AI
 
 ### From the AMP gallery (custom Git AMP)
 
+**Private GitHub repos:** Workbench clones the repo from its servers, not your laptop. A plain `https://github.com/...` URL cannot prompt for a password (`could not read Username for 'https://github.com'`). Use one of these:
+
+| Approach | What to put in **Git URL** |
+| --- | --- |
+| **HTTPS + PAT (usual)** | `https://<github-username>:<token>@github.com/mshams-IE/corporate-lakehouse-tracker` — create a [fine-grained or classic PAT](https://github.com/settings/tokens) with **Contents: read** on this repo only. Use the token as the password; do not commit the URL. |
+| **SSH** | `git@github.com:mshams-IE/corporate-lakehouse-tracker` — only if your Cloudera admin has registered a deploy key or SSH credential Workbench can use. |
+| **Internal mirror** | Your enterprise Git URL (GHE/GitLab) that Workbench already reaches without extra auth. |
+
 1. In **Cloudera AI Workbench**, open **AMPs** and add or import this repository (if your admin allows custom AMPs):
-   - `https://github.com/mshams-IE/corporate-lakehouse-tracker`
-   - Use branch **`main`** (or your release branch).
+   - Git URL as above (not anonymous HTTPS for a private repo).
+   - Branch **`main`** or **`cursor/use-case-command-center-4e7d`** until merge.
 2. Click **Configure Project** and set:
    - **`TRACKER_MANAGERS`** (required): your Workbench username, and any other managers, comma-separated.
    - **`CAII_BASE_URL`** / **`CAII_MODEL`**: optional; AI features fall back to workspace rules without them.
