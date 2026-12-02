@@ -112,6 +112,13 @@ def test_team_matrix_and_burn(demo):
     assert t["totals"]["budget"] == 260
 
 
+def test_heat_map_excludes_opening_balances(demo):
+    t = demo.get("/api/team").json()
+    assert all(not e["opening"] for e in t["entries"])
+    per_week = max(c["actual"] for c in t["cells"])
+    assert per_week < 20
+
+
 def test_resource_crud_is_manager_only_and_guards_deletes(demo, as_user):
     contributor = as_user("c", perm="RW")
     assert contributor.post("/api/resources", json={"fields": {"name": "X"}}).status_code == 403

@@ -161,7 +161,7 @@ function ReportEditor({id, delta, onDeleted}: {id: string; delta?: SteercoDelta;
         <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} style={{flex: 1}} disabled={!can.contributor} />
         <Select
           label="Status"
-          w={150}
+          w={200}
           allowDeselect={false}
           data={[{value: 'Draft', label: 'Draft'}, {value: 'Reviewed', label: 'Reviewed'}, {value: 'SteerCo', label: 'SteerCo baseline', disabled: !can.manager}]}
           value={status}

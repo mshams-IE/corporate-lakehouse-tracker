@@ -35,7 +35,7 @@ def team(past: int = 4, future: int = 10, db: Session = Depends(get_db)):
     entries = db.query(EffortEntry).all()
     load: dict[tuple[str, date, str], float] = defaultdict(float)
     for e in entries:
-        if first <= e.week <= last:
+        if first <= e.week <= last and not e.opening:
             load[(e.resource_id, e.week, e.kind)] += e.days
     cells = [
         {"resource_id": r.id, "week": w.isoformat(), "planned": load.get((r.id, w, "Planned"), 0), "actual": load.get((r.id, w, "Actual"), 0)}
@@ -59,7 +59,7 @@ def team(past: int = 4, future: int = 10, db: Session = Depends(get_db)):
         "weeks": [w.isoformat() for w in weeks],
         "resources": [{"id": r.id, "name": r.name, "team": r.team, "role_label": r.role_label, "capacity_per_week": r.capacity_per_week, "version": r.version} for r in resources],
         "cells": cells,
-        "entries": [{**effort_dict(e), "use_case_name": names.get(e.use_case_id or "", "General")} for e in entries if e.week >= first and e.week <= last],
+        "entries": [{**effort_dict(e), "use_case_name": names.get(e.use_case_id or "", "General")} for e in entries if e.week >= first and e.week <= last and not e.opening],
         "per_case": [{"use_case_id": k, "name": names.get(k, "General"), **v} for k, v in per_case.items()],
         "burn": series,
         "totals": effort_totals(db),
