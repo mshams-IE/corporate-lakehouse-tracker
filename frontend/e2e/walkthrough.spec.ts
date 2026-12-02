@@ -132,3 +132,20 @@ test.describe('read-only user', () => {
     await expect(page.getByRole('button', {name: 'Import'})).toBeDisabled();
   });
 });
+
+test('Monjez shows only the answer, and New chat clears the conversation', async ({page}) => {
+  await page.route('**/api/chat/stream', (route) =>
+    route.fulfill({status: 200, contentType: 'application/x-ndjson', body: '{"r": "thinking about uc1"}\n{"a": "Two use cases "}\n{"a": "are **late**."}\n'}),
+  );
+  await page.goto('/');
+  await page.getByRole('navigation').getByText('منجز', {exact: true}).click();
+  await page.getByLabel('Ask Monjez').fill('What is late?');
+  await page.getByLabel('Ask Monjez').press('Enter');
+  const answer = page.locator('.monjez-msg--ai');
+  await expect(answer).toContainText('Two use cases are late.');
+  await expect(answer.locator('strong')).toHaveText('late');
+  await expect(answer.getByText('thinking about uc1')).toBeHidden();
+  await page.getByRole('button', {name: 'New chat'}).click();
+  await expect(page.locator('.monjez-msg')).toHaveCount(0);
+  await expect(page.getByText('Ask me about your portfolio')).toBeVisible();
+});

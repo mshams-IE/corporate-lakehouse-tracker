@@ -1,5 +1,5 @@
-import {Alert, Badge, Box, Button, Checkbox, CloseButton, Divider, FileButton, Group, Paper, ScrollArea, Select, Stack, Switch, Tabs, Text, Textarea, TextInput, Tooltip, UnstyledButton} from '@mantine/core';
-import {IconMessageCircle, IconNotes, IconPencil} from '@tabler/icons-react';
+import {ActionIcon, Alert, Badge, Box, Button, Checkbox, CloseButton, Divider, FileButton, Group, Paper, ScrollArea, Select, Stack, Switch, Tabs, Text, Textarea, TextInput, Tooltip, UnstyledButton} from '@mantine/core';
+import {IconMessageCircle, IconMessagePlus, IconNotes, IconPencil} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 import {useLocation} from 'react-router-dom';
@@ -70,6 +70,13 @@ const STATUS_SHORT = {idle: 'READY', thinking: 'INFER', streaming: 'STREAM', err
 export function CopilotDrawer() {
   const copilot = useCopilot();
   const ctx = usePageContext();
+  // Remounting the Ask panel clears the conversation and cancels any answer in progress.
+  const [chatId, setChatId] = useState(0);
+  const newChat = () => {
+    setChatId((n) => n + 1);
+    copilot.setPhase('idle');
+    copilot.setTab('ask');
+  };
   const {close, opened, open, tab} = copilot;
 
   useEffect(() => {
@@ -103,6 +110,11 @@ export function CopilotDrawer() {
             </Text>
             <CopilotStatusLine phase={copilot.phase} />
           </Box>
+          <Tooltip label="New chat">
+            <ActionIcon variant="subtle" color="gray" size="lg" aria-label="New chat" onClick={newChat}>
+              <IconMessagePlus size={18} />
+            </ActionIcon>
+          </Tooltip>
           <CloseButton aria-label="Close Monjez" onClick={copilot.close} />
         </header>
         <Tabs value={copilot.tab} onChange={(v) => copilot.setTab((v ?? 'ask') as CopilotTab)} keepMounted className="monjez-tabs" color="orange">
@@ -122,7 +134,7 @@ export function CopilotDrawer() {
             </Badge>
           </Group>
           <Tabs.Panel value="ask" className="monjez-panel">
-            <AskPanel suggestions={ctx.suggestions} />
+            <AskPanel key={chatId} suggestions={ctx.suggestions} />
           </Tabs.Panel>
           <Tabs.Panel value="act" className="monjez-panel monjez-panel--scroll">
             <ActPanel />
@@ -221,6 +233,7 @@ function AskPanel({suggestions}: {suggestions: string[]}) {
       );
       setPhase('idle');
     } catch (e) {
+      if (abort.current?.signal.aborted) return; // cleared by New chat
       setMessages((m) => m.slice(0, -1));
       setPhase('error');
       notifyError(e, 'Monjez unavailable');
