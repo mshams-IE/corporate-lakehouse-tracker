@@ -100,7 +100,7 @@ test('Reports: draft a weekly status, edit, and export', async ({page}) => {
   await area.fill((await area.inputValue()) + '\n- Added by the e2e test');
   await page.getByRole('button', {name: 'Save', exact: true}).click();
   await expect(page.getByText('Report saved')).toBeVisible();
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', {name: 'PowerPoint'}).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', {name: 'Export'}).click().then(() => page.getByRole('menuitem', {name: 'PowerPoint', exact: true}).click())]);
   expect(download.suggestedFilename()).toMatch(/\.pptx$/);
 });
 

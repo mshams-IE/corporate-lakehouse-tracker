@@ -13,7 +13,7 @@ Lifecycle: Intake, Qualify, Scope, Discover, Design, Build, Deploy, Live, plus O
 | **Use case** | Stage stepper with SLA clock, gate checks with a recorded reason to override, checklist, actions, dependencies, effort, architecture editor (React Flow, SVG, draw.io and PowerPoint export), full activity feed. |
 | **Team and capacity** | Weekly heat map, effort entries, capacity-aware replanning with preview and apply. |
 | **Insights** | AI analysis of delivery risk, sequence and capacity, and reusable data products. Every finding links to its use cases. |
-| **Reports** | Weekly status and SteerCo packs drafted from live data, editable, exported to PowerPoint, Excel or HTML, with a "since last SteerCo" comparison. |
+| **Reports** | Weekly status and SteerCo packs for the whole portfolio or for one use case, drafted from live data, editable, exported to PowerPoint, Excel or HTML, as a full pack with a slide or sheet per use case, or into your own PowerPoint or Excel template. Includes a "since last SteerCo" comparison. |
 | **Copilot** (`Ctrl/Cmd+K`) | Streaming answers grounded in your data, plain-language changes with a reviewable preview, and update-from-meeting-notes with an approval queue. |
 | **Settings** | Lifecycle editors, alert thresholds, people and roles, custom fields, reference architecture, legacy import, backup download. |
 
@@ -45,6 +45,13 @@ Roles come from Workbench identity headers (`Remote-User`, `Remote-User-Perm`):
 | Manager | `TRACKER_MANAGERS` or a Settings override | Contributor plus move stages, pause or reject, import, edit lifecycle, roles and the team, delete, approve architectures. |
 
 Every write requires the `X-Tracker-Write: 1` header and a same-origin `Origin`, which protects against cross-site requests. Stage overrides, pausing and rejecting require a reason, which is stored in the audit trail and shown in the activity feed.
+
+### Reports: scopes, full pack and templates
+
+- **Scope.** A report covers the **whole portfolio** (end-to-end weekly progress) or **one use case** (also available from the use case page, "Report on this use case"). A one-use-case report only draws on that case's stage events, checklist, actions, dependencies and effort, and only cites those records.
+- **Full pack.** Export, Full pack adds a detail slide (PowerPoint) or sheet (Excel, plus a "Status by use case" overview) for every use case after the summary.
+- **Template library.** A Manager uploads `.pptx` or `.xlsx` templates once (Reports page, Template library); everyone can use them. No placeholder tags are needed. Export, Using a template: the app reads the template as it is, proposes content for each text box, table, labelled cell and table region, and shows every proposal for you to edit or untick. Nothing is written until you click Download, which fills a copy; the stored template is never changed. With a model connected the proposals come from the model, validated against the report's records (unknown places and invented sources are rejected, with one repair attempt). Without a model the app fills dates, titles, headings that match report sections, and use-case tables from workspace records, and says so.
+- **Limits.** Templates are limited to 10 MB, macro-enabled and legacy formats (`.pptm`, `.xlsm`, `.ppt`, `.xls`) are rejected, as are archives that expand unreasonably. Formulas in Excel templates are never overwritten, and text starting with `=`, `+`, `-` or `@` is stored as text. Charts and pictures inside Excel templates are not preserved by the Excel writer, so keep those in PowerPoint templates. Free-form filling is best effort: very long text is not auto-shrunk, so check the layout after download. A PowerPoint slide can be repeated once per use case (up to 15) when the model recognises a per-use-case layout in a whole-portfolio report. Templates are stored in the database, so the backup download includes them.
 
 ### AI connection
 
