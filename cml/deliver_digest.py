@@ -10,7 +10,15 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+_cml = next(
+    (p for p in (Path.cwd() / "cml", Path.cwd()) if (p / "paths.py").is_file()),
+    Path.cwd() / "cml",
+)
+if str(_cml) not in sys.path:
+    sys.path.insert(0, str(_cml))
+from paths import project_root
+
+ROOT = project_root()
 DATA = Path(os.environ.get("TRACKER_DATA_DIR", "data"))
 OUTBOX = (DATA if DATA.is_absolute() else ROOT / DATA) / "reports" / "outbox" / "latest"
 EXPECTED = ("digest.html", "portfolio.xlsx", "steerco.pptx")
