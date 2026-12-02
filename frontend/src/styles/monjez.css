@@ -109,10 +109,10 @@
 .monjez-float {
   position: fixed;
   z-index: 189;
-  right: calc(var(--monjez-rail-width) + 28px + env(safe-area-inset-right, 0px));
+  right: calc(var(--monjez-rail-width) + 38px + env(safe-area-inset-right, 0px));
   top: calc(76px + env(safe-area-inset-top, 0px));
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  width: min(440px, calc(100vw - var(--monjez-rail-width) - 60px));
+  width: min(440px, calc(100vw - var(--monjez-rail-width) - 70px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -194,6 +194,9 @@
   padding: 10px 12px;
   border-radius: 14px;
   font-size: var(--mantine-font-size-sm);
+  /* Long tokens (ids, URLs) wrap inside the bubble instead of spilling past the panel. */
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .monjez-msg--me {
@@ -209,6 +212,45 @@
   background: var(--cc-surface);
   border: 1px solid var(--cc-border-subtle);
   border-bottom-left-radius: 4px;
+}
+
+.monjez-reasoning-live {
+  margin-top: 8px;
+  max-height: 84px;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--mantine-color-dimmed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-style: italic;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%);
+  mask-image: linear-gradient(to bottom, transparent, #000 40%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.monjez-reasoning {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--cc-border-subtle);
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.monjez-reasoning summary {
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
+}
+
+.monjez-reasoning > div {
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .monjez-steps {

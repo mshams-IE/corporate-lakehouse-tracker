@@ -139,10 +139,31 @@ export function CopilotDrawer() {
 interface Msg {
   role: 'user' | 'assistant';
   content: string;
+  /** The model's working, kept apart from the answer and shown only on request. */
+  reasoning?: string;
 }
 
 const SUGGESTIONS = ['Which use cases are at risk and why?', 'What should I discuss at the next SteerCo?', 'Who is overloaded in the next two weeks?'];
 const STEPS = ['Reading portfolio records', 'Finding the records that answer this', 'Composing the answer'];
+
+/** Last few lines of the model's working while it reasons, so the wait shows progress. */
+function ReasoningTail({text}: {text: string}) {
+  const tail = text.length > 420 ? '…' + text.slice(-420) : text;
+  return (
+    <div className="monjez-reasoning-live" aria-hidden="true">
+      {tail}
+    </div>
+  );
+}
+
+function ReasoningDetails({text}: {text: string}) {
+  return (
+    <details className="monjez-reasoning">
+      <summary>Show reasoning</summary>
+      <div>{text.trim()}</div>
+    </details>
+  );
+}
 
 function ThinkingSteps() {
   const reduced = useReducedMotion();
@@ -178,7 +199,7 @@ function AskPanel({suggestions}: {suggestions: string[]}) {
 
   const send = async (question: string) => {
     if (!question.trim() || busy) return;
-    const history = messages.slice(-10);
+    const history = messages.slice(-10).map(({role, content}) => ({role, content}));
     setMessages((m) => [...m, {role: 'user', content: question}, {role: 'assistant', content: ''}]);
     setText('');
     setBusy(true);
@@ -196,6 +217,7 @@ function AskPanel({suggestions}: {suggestions: string[]}) {
           setMessages((m) => m.map((x, i) => (i === m.length - 1 ? {...x, content: x.content + chunk} : x)));
         },
         abort.current.signal,
+        (thought) => setMessages((m) => m.map((x, i) => (i === m.length - 1 ? {...x, reasoning: (x.reasoning ?? '') + thought} : x))),
       );
       setPhase('idle');
     } catch (e) {
@@ -242,12 +264,18 @@ function AskPanel({suggestions}: {suggestions: string[]}) {
             return (
               <div key={i} className="monjez-msg monjez-msg--ai">
                 {last && phase === 'thinking' && !m.content ? (
-                  <ThinkingSteps />
+                  <>
+                    <ThinkingSteps />
+                    {m.reasoning?.trim() && <ReasoningTail text={m.reasoning} />}
+                  </>
                 ) : (
-                  <Text size="sm" style={{whiteSpace: 'pre-wrap'}} component="div">
-                    <CitedText text={m.content} />
-                    {last && phase === 'streaming' && <span className="monjez-caret" />}
-                  </Text>
+                  <>
+                    <Text size="sm" style={{whiteSpace: 'pre-wrap'}} component="div">
+                      <CitedText text={m.content.replace(/^\s+/, '')} />
+                      {last && phase === 'streaming' && <span className="monjez-caret" />}
+                    </Text>
+                    {m.reasoning?.trim() && !(last && busy) && <ReasoningDetails text={m.reasoning} />}
+                  </>
                 )}
               </div>
             );

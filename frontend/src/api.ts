@@ -79,7 +79,13 @@ export async function download(path: string, opts: {method?: string; json?: Body
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function streamChat(body: {question: string; history: {role: string; content: string}[]}, onChunk: (text: string) => void, signal?: AbortSignal): Promise<void> {
+/** The stream is NDJSON: {"a": answer text}, {"r": reasoning text} or {"e": error}. */
+export async function streamChat(
+  body: {question: string; history: {role: string; content: string}[]},
+  onChunk: (text: string) => void,
+  signal?: AbortSignal,
+  onReasoning?: (text: string) => void,
+): Promise<void> {
   let res: Response;
   try {
     res = await fetch('/api/chat/stream', {method: 'POST', headers: {'X-Tracker-Write': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal});
@@ -94,9 +100,32 @@ export async function streamChat(body: {question: string; history: {role: string
   const reader = res.body?.getReader();
   if (!reader) return;
   const decoder = new TextDecoder();
+  let buf = '';
+  const handle = (raw: string) => {
+    const line = raw.trim();
+    if (!line) return;
+    let msg: {a?: string; r?: string; e?: string};
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      onChunk(raw);
+      return;
+    }
+    if (typeof msg.a === 'string') onChunk(msg.a);
+    if (typeof msg.r === 'string') onReasoning?.(msg.r);
+    if (typeof msg.e === 'string') throw new ApiError(msg.e, 502);
+  };
   for (;;) {
     const {done, value} = await reader.read();
     if (done) break;
-    onChunk(decoder.decode(value, {stream: true}));
+    buf += decoder.decode(value, {stream: true});
+    let nl = buf.indexOf('\n');
+    while (nl >= 0) {
+      handle(buf.slice(0, nl));
+      buf = buf.slice(nl + 1);
+      nl = buf.indexOf('\n');
+    }
   }
+  buf += decoder.decode();
+  handle(buf);
 }

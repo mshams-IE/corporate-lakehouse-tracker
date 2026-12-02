@@ -305,11 +305,86 @@ async def complete_json(
     raise InferenceError(f"The model returned output that could not be validated ({error}). Try again.", 502)
 
 
-async def stream_complete(messages: list[dict], max_tokens: int = 2048) -> AsyncIterator[str]:
+def _stream_delta_parts(chunk: Any) -> tuple[str, str]:
+    """Split one streamed choice into (reasoning, answer) text, keeping whitespace exactly.
+
+    Reasoning models stream their thinking in fields such as reasoning_content while content
+    is empty or null. Tokens are often single spaces, so nothing here may strip.
+    """
+    if not isinstance(chunk, dict):
+        return "", ""
+    delta = chunk.get("delta") if isinstance(chunk.get("delta"), dict) else chunk.get("message") if isinstance(chunk.get("message"), dict) else chunk
+    answer = ""
+    content = delta.get("content")
+    if isinstance(content, str):
+        answer = content
+    elif isinstance(content, list):
+        answer = "".join(_text_from_part(p) for p in content)
+    if not answer and isinstance(chunk.get("text"), str):
+        answer = chunk["text"]
+    reasoning = ""
+    for key in _REASONING_KEYS:
+        val = delta.get(key)
+        if isinstance(val, str):
+            reasoning += val
+        elif isinstance(val, list):
+            reasoning += "".join(_text_from_part(p) for p in val)
+    return reasoning, answer
+
+
+class _ThinkTagSplitter:
+    """Route text inside <think>...</think> (some models put reasoning in content) to reasoning."""
+
+    OPEN, CLOSE = "<think>", "</think>"
+
+    def __init__(self) -> None:
+        self.inside = False
+        self.pending = ""
+
+    def feed(self, text: str) -> list[tuple[str, str]]:
+        out: list[tuple[str, str]] = []
+        buf = self.pending + text
+        self.pending = ""
+        while buf:
+            tag = self.CLOSE if self.inside else self.OPEN
+            kind = "reasoning" if self.inside else "answer"
+            idx = buf.find(tag)
+            if idx >= 0:
+                if idx:
+                    out.append((kind, buf[:idx]))
+                buf = buf[idx + len(tag):]
+                self.inside = not self.inside
+                continue
+            # Hold back a suffix that could be the start of the tag.
+            hold = 0
+            for n in range(min(len(tag) - 1, len(buf)), 0, -1):
+                if tag.startswith(buf[-n:]):
+                    hold = n
+                    break
+            if len(buf) > hold:
+                out.append((kind, buf[: len(buf) - hold]))
+            self.pending = buf[len(buf) - hold:] if hold else ""
+            break
+        return out
+
+    def flush(self) -> list[tuple[str, str]]:
+        if not self.pending:
+            return []
+        kind = "reasoning" if self.inside else "answer"
+        text, self.pending = self.pending, ""
+        return [(kind, text)]
+
+
+async def stream_parts(messages: list[dict], max_tokens: int = 2048) -> AsyncIterator[tuple[str, str]]:
+    """Stream ("reasoning" | "answer", text) pairs. If the endpoint never sends a separate answer,
+    the reasoning text is repeated as the answer at the end, matching complete()."""
     _require_configured()
     settings = get_settings()
     url = settings.caii_base_url.rstrip("/") + "/chat/completions"
     body = {"model": settings.caii_model, "messages": messages, "stream": True, "max_tokens": max_tokens, "temperature": 0.2}
+    splitter = _ThinkTagSplitter()
+    reasoning_seen: list[str] = []
+    answered = False
     async with _semaphore():
         async with _client() as client:
             try:
@@ -324,13 +399,35 @@ async def stream_complete(messages: list[dict], max_tokens: int = 2048) -> Async
                             break
                         try:
                             chunk = json.loads(payload).get("choices", [{}])[0]
-                            delta = _extract_completion_text(chunk, strip=False)
                         except (json.JSONDecodeError, IndexError, AttributeError, TypeError):
                             continue
-                        if delta:
-                            yield delta
+                        reasoning, answer = _stream_delta_parts(chunk)
+                        if reasoning:
+                            reasoning_seen.append(reasoning)
+                            yield ("reasoning", reasoning)
+                        for kind, text in splitter.feed(answer) if answer else []:
+                            if kind == "reasoning":
+                                reasoning_seen.append(text)
+                            elif text.strip() or answered:
+                                answered = True
+                            else:
+                                continue
+                            yield (kind, text)
+                    for kind, text in splitter.flush():
+                        if kind == "answer" and (text.strip() or answered):
+                            answered = True
+                        yield (kind, text)
             except httpx.HTTPError:
                 raise InferenceError("Could not reach Cloudera AI Inference. Check CAII_BASE_URL and network egress.", 502)
+    if not answered and "".join(reasoning_seen).strip():
+        yield ("answer", "".join(reasoning_seen).strip())
+
+
+async def stream_complete(messages: list[dict], max_tokens: int = 2048) -> AsyncIterator[str]:
+    """Answer text only (reasoning is dropped)."""
+    async for kind, text in stream_parts(messages, max_tokens):
+        if kind == "answer":
+            yield text
 
 
 async def embed(texts: list[str]) -> list[list[float]]:

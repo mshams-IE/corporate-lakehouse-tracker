@@ -1,3 +1,4 @@
+import json
 import math
 import re
 from typing import Any
@@ -47,18 +48,22 @@ async def chat_stream(body: ChatIn, user: CurrentUser = Depends(any_role), db: S
     _need_ai("chat")
     context = co.context_snapshot(db, body.question)
     stream = tasks.chat_stream(body.question, body.history, context)
-    first = await anext(stream, "")
+    # Pull the first part before responding so configuration errors still return a JSON error.
+    first = await anext(stream, None)
+
+    def line(kind: str, text: str) -> str:
+        return json.dumps({"r" if kind == "reasoning" else "a": text}, ensure_ascii=False) + "\n"
 
     async def body_iter():
         if first:
-            yield first
+            yield line(*first)
         try:
-            async for chunk in stream:
-                yield chunk
+            async for kind, text in stream:
+                yield line(kind, text)
         except InferenceError as exc:
-            yield f"\n\n[The model stopped responding: {exc}]"
+            yield json.dumps({"e": f"The model stopped responding: {exc}"}) + "\n"
 
-    return StreamingResponse(body_iter(), media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+    return StreamingResponse(body_iter(), media_type="application/x-ndjson; charset=utf-8", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 # ------------------------------------------------------------------ act (typed change sets)
