@@ -11,8 +11,9 @@ class Settings(BaseSettings):
     tracker_db_url: str | None = None
     tracker_managers: str = ""
     tracker_write_header: str = "X-Tracker-Write"
+    tracker_dev_mode: bool = False
+    tracker_allowed_origins: str = ""
     dev_user: str = "local-manager"
-    dev_role: str = "Manager"
 
     caii_base_url: str = ""
     caii_model: str = ""
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     caii_jwt_path: Path = Path("/tmp/jwt")
     caii_ca_bundle: str | None = None
     cdp_token: str | None = None
+    caii_max_concurrency: int = 4
 
     cdsw_app_port: int = 4187
 
@@ -35,6 +37,10 @@ class Settings(BaseSettings):
     @property
     def manager_set(self) -> set[str]:
         return {u.strip().lower() for u in self.tracker_managers.split(",") if u.strip()}
+
+    @property
+    def allowed_origins(self) -> set[str]:
+        return {o.strip().lower().rstrip("/") for o in self.tracker_allowed_origins.split(",") if o.strip()}
 
 
 @lru_cache

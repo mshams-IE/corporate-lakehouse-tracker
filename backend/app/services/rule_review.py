@@ -1,7 +1,6 @@
-"""Local standup rules ported from model.mjs ruleReview."""
+"""Local rules for turning free text into update proposals (the no-AI fallback)."""
 
 import re
-import uuid
 
 CLUES = [
     ("Source Inventory", re.compile(r"access|metadata|source|connection", re.I)),
@@ -12,15 +11,18 @@ CLUES = [
     ("CI/CD Pipeline", re.compile(r"deploy|release", re.I)),
     ("Data Contracts", re.compile(r"contract|schema", re.I)),
 ]
+UNCERTAIN = re.compile(r"if |assuming|aiming|prototype|sample|but |might|still|not |cannot|could|expect|plan to|hasn.t", re.I)
 
 
 def source_lines(text: str) -> list[dict]:
+    """Sentences from plain text, Zoom/Teams VTT or an email thread, with timestamps when present."""
     out = []
     time = ""
     for raw in text.splitlines():
         v = raw.strip()
-        if not v or v == "WEBVTT" or re.fullmatch(r"\d+", v):
+        if not v or v == "WEBVTT" or re.fullmatch(r"\d+", v) or re.match(r"^(from|to|cc|subject|date|sent):", v, re.I):
             continue
+        v = re.sub(r"^>+\s*", "", v)
         if "-->" in v:
             time = v.split("-->")[0].strip()
             continue
@@ -31,55 +33,38 @@ def source_lines(text: str) -> list[dict]:
 
 
 def rule_review(cases: list[dict], text: str) -> list[dict]:
+    """cases: [{id, name}]. Returns proposal-shaped dicts (see ai.tasks.NoteItem)."""
     items = []
     for line in source_lines(text)[:120]:
         terms = re.findall(r"[a-z0-9]+", line["text"].lower())
         scored = []
         for c in cases:
-            parts = re.split(r"[^a-z0-9]+", c["name"].lower())
-            parts = [p for p in parts if len(p) > 2]
-            score = sum(1 for t in terms if t in parts)
-            scored.append((c, score))
+            parts = [p for p in re.split(r"[^a-z0-9]+", c["name"].lower()) if len(p) > 2]
+            scored.append((c, sum(1 for t in terms if t in parts)))
         scored.sort(key=lambda x: -x[1])
-        c = scored[0][0] if scored and scored[0][1] > (scored[1][1] if len(scored) > 1 else 0) else None
+        match = scored[0][0] if scored and scored[0][1] > (scored[1][1] if len(scored) > 1 else 0) else None
         step = next((name for name, rx in CLUES if rx.search(line["text"])), "Business Context")
-        state = ""
         t = line["text"]
-        if re.search(r"block|waiting|pending|await", t, re.I):
+        if re.search(r"completed|finished|passed|done\b", t, re.I):
+            state = "Done"
+        elif re.search(r"block|waiting|pending|await", t, re.I):
             state = "Blocked"
         elif re.search(r"under review|in review", t, re.I):
             state = "In review"
         elif re.search(r"start|in progress|working", t, re.I):
             state = "In progress"
-        elif re.search(r"completed|finished|passed", t, re.I):
-            state = "Done"
-        uncertain = (
-            not c
-            or not state
-            or re.search(
-                r"if |assuming|aiming|prototype|sample|but |might|still|not |cannot|could|expect|plan to",
-                t,
-                re.I,
-            )
-        )
-        field = "notes" if uncertain else "state"
-        before = ""
-        if c:
-            for st in c.get("steps", []):
-                if st.get("title") == step:
-                    before = st.get(field, "")
-                    break
+        else:
+            state = ""
+        uncertain = bool(not match or not state or UNCERTAIN.search(t))
         items.append(
             {
-                "id": str(uuid.uuid4()),
-                "caseId": c["id"] if c else "",
-                "step": step,
-                "field": field,
-                "before": before,
-                "after": t if uncertain else state,
-                "quote": line["text"],
+                "use_case_id": match["id"] if match else None,
+                "kind": "checklist",
+                "checklist_title": step,
+                "after": "Done" if (state == "Done" and not uncertain) else (f"{state}: {t}" if state else t),
+                "quote": t,
                 "time": line.get("time", ""),
-                "decision": "Clarify" if uncertain else "Pending",
+                "clarify": uncertain,
             }
         )
     return items

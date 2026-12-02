@@ -70,3 +70,31 @@ def simulate(entries, cases, resources, entry_id: str, start: str) -> dict:
         if n == 519:
             raise ValueError("Scenario exceeds the planning horizon.")
     return {"person": person["name"], "capacity": person["capacity"], "moves": moves}
+
+def load_inputs(db) -> tuple[list[dict], list[dict], list[dict]]:
+    from app.models import EffortEntry, Resource, UseCase
+
+    entries = [
+        {"id": e.id, "caseId": e.use_case_id or "", "resource": e.resource_id, "week": e.week.isoformat(), "days": e.days, "kind": e.kind}
+        for e in db.query(EffortEntry).all()
+    ]
+    cases = [{"id": c.id, "priority": c.priority, "rank": c.rank} for c in db.query(UseCase).all()]
+    resources = [{"id": r.id, "name": r.name, "capacity": r.capacity_per_week} for r in db.query(Resource).all()]
+    return entries, cases, resources
+
+
+def plan_for(db, entry_id: str, week: str) -> dict:
+    entries, cases, resources = load_inputs(db)
+    return simulate(entries, cases, resources, entry_id, week)
+
+
+def plan_to_ops(db, plan: dict) -> list[dict]:
+    from app.models import EffortEntry
+
+    ops = []
+    for move in plan["moves"]:
+        entry = db.get(EffortEntry, move["id"])
+        if entry is None:
+            raise ValueError(f"Unknown allocation {move['id']}")
+        ops.append({"op": "update_effort", "id": entry.id, "fields": {"week": move["to"]}, "before": {"week": entry.week.isoformat()}})
+    return ops

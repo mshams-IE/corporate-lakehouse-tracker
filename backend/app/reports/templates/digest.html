@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<body style="margin:0;background:#edf5f2;font-family:Segoe UI,Arial,sans-serif;color:#102f38;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;">
+  <tr><td style="background:#07574e;color:#ffffff;padding:20px 28px;">
+    <div style="font-size:12px;letter-spacing:1px;color:#a9e2cc;">ARAMCO COE / CORPORATE LAKEHOUSE</div>
+    <div style="font-size:22px;font-weight:600;margin-top:4px;">Weekly use case digest</div>
+    <div style="font-size:13px;color:#dcfaee;margin-top:2px;">As of {{ as_of }}</div>
+  </td></tr>
+  <tr><td style="padding:20px 28px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td style="padding:8px;background:#edf5f2;border-radius:6px;text-align:center;"><div style="font-size:24px;font-weight:700;">{{ kpis.active }}</div><div style="font-size:12px;color:#466763;">Active use cases</div></td>
+      <td width="8"></td>
+      <td style="padding:8px;background:#edf5f2;border-radius:6px;text-align:center;"><div style="font-size:24px;font-weight:700;">{{ kpis.at_risk }}</div><div style="font-size:12px;color:#466763;">At risk or blocked{% if deltas and deltas.at_risk %} ({{ '%+d'|format(deltas.at_risk) }}){% endif %}</div></td>
+      <td width="8"></td>
+      <td style="padding:8px;background:#edf5f2;border-radius:6px;text-align:center;"><div style="font-size:24px;font-weight:700;">{{ '%.0f'|format(kpis.effort.balance) }}</div><div style="font-size:12px;color:#466763;">Person-days left</div></td>
+      <td width="8"></td>
+      <td style="padding:8px;background:#edf5f2;border-radius:6px;text-align:center;"><div style="font-size:24px;font-weight:700;">{{ kpis.open_dependencies }}</div><div style="font-size:12px;color:#466763;">Open dependencies</div></td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="padding:16px 28px 0;">
+    <div style="font-size:15px;font-weight:600;border-bottom:2px solid #087563;padding-bottom:4px;">Needs your attention</div>
+    {% if alerts %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;font-size:13px;">
+      {% for a in alerts %}
+      <tr><td style="padding:5px 0;border-bottom:1px solid #e3ece9;">
+        <span style="display:inline-block;min-width:54px;font-size:11px;font-weight:600;color:{% if a.severity == 'high' %}#b3361b{% elif a.severity == 'medium' %}#9a6a00{% else %}#466763{% endif %};text-transform:uppercase;">{{ a.severity }}</span>
+        {{ a.title }}
+      </td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="font-size:13px;color:#466763;">Nothing needs action right now.</p>{% endif %}
+  </td></tr>
+  {% if baseline %}
+  <tr><td style="padding:16px 28px 0;">
+    <div style="font-size:15px;font-weight:600;border-bottom:2px solid #087563;padding-bottom:4px;">Since {{ baseline }}</div>
+    {% if moves or health_changes %}
+    <ul style="font-size:13px;padding-left:18px;margin:8px 0;">
+      {% for m in moves %}<li>{{ m.name }}: {{ m['from'] }} to {{ m['to'] }}</li>{% endfor %}
+      {% for h in health_changes %}<li>{{ h.name }}: health {{ h['from'] }} to {{ h['to'] }}</li>{% endfor %}
+    </ul>
+    {% else %}<p style="font-size:13px;color:#466763;">No stage or health changes recorded.</p>{% endif %}
+  </td></tr>
+  {% endif %}
+  <tr><td style="padding:16px 28px 0;">
+    <div style="font-size:15px;font-weight:600;border-bottom:2px solid #087563;padding-bottom:4px;">Portfolio</div>
+    <table role="presentation" width="100%" cellpadding="4" cellspacing="0" style="margin-top:6px;font-size:12px;">
+      <tr style="color:#466763;text-align:left;"><th>Use case</th><th>Stage</th><th>Health</th><th>Lead</th><th>Target</th></tr>
+      {% for r in rows %}
+      <tr style="border-top:1px solid #e3ece9;"><td>{{ r.name }}</td><td>{{ r.stage }}</td><td>{{ r.health }}</td><td>{{ r.owner }}</td><td>{{ r.target }}</td></tr>
+      {% endfor %}
+    </table>
+  </td></tr>
+  {% if upcoming %}
+  <tr><td style="padding:16px 28px 0;">
+    <div style="font-size:15px;font-weight:600;border-bottom:2px solid #087563;padding-bottom:4px;">Next 14 days</div>
+    <ul style="font-size:13px;padding-left:18px;margin:8px 0;">
+      {% for u in upcoming %}<li>{{ u.date }}: {{ u.title }}{% if u.overdue %} (overdue){% endif %}</li>{% endfor %}
+    </ul>
+  </td></tr>
+  {% endif %}
+  <tr><td style="padding:20px 28px;font-size:11px;color:#657c83;">Generated {{ generated }} by the Use Case Command Center on Cloudera AI.</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

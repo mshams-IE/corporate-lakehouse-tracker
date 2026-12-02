@@ -16,7 +16,8 @@ Base = declarative_base()
 def _sqlite_pragma(dbapi_conn, _connection_record):
     if settings.database_url.startswith("sqlite"):
         cursor = dbapi_conn.cursor()
-        cursor.execute("PRAGMA journal_mode=ROLLBACK")
+        cursor.execute("PRAGMA journal_mode=DELETE")
+        cursor.execute("PRAGMA busy_timeout=10000")
         cursor.close()
 
 
@@ -24,5 +25,8 @@ def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

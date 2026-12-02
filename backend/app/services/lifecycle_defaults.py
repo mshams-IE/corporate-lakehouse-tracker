@@ -33,6 +33,7 @@ LIVE_ITEMS = [
     ("Production verification", "Evidence of production run"),
     ("Business acceptance", "Signed acceptance reference"),
     ("Operations handover", "Runbook and on-call owner"),
+    ("Value check-in", "Confirm the business value delivered with the sponsor"),
 ]
 
 LEGACY_STAGE_MAP = {
@@ -60,8 +61,32 @@ STAGE_EXIT_FIELDS = {
     "Discover": [],
     "Design": [],
     "Build": [],
-    "Deploy": [],
-    "Live": ["commission"],
+    "Deploy": ["commission"],
+    "Live": [],
+}
+
+FIELD_LABELS = {
+    "name": "Name",
+    "summary": "Summary",
+    "owner_id": "Delivery lead",
+    "sponsor": "Business sponsor",
+    "agreed": "Agreed scope",
+    "target_date": "Target date",
+    "commission": "Commissioning record",
+    "next_milestone": "Next milestone",
+    "requested": "Business request",
+    "offered": "Engineering offer",
+    "conditions": "Open conditions",
+}
+
+DEFAULT_THRESHOLDS = {
+    "stale_days": 14,
+    "intake_days": 7,
+    "target_warning_days": 7,
+    "dependency_age_days": 14,
+    "value_checkin_days": 90,
+    "budget_alert_pct": 90,
+    "capacity_weeks": 4,
 }
 
 

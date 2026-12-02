@@ -63,6 +63,7 @@ class WorkspaceMeta(Base):
     budget_person_days: Mapped[float] = mapped_column(Float, default=260.0)
     as_of: Mapped[date] = mapped_column(Date, default=date.today)
     blueprint: Mapped[dict] = mapped_column(JSON, default=dict)
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
     version: Mapped[int] = mapped_column(Integer, default=1)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -102,9 +103,9 @@ class UseCase(Base):
     summary: Mapped[str] = mapped_column(Text, default="")
     stage: Mapped[str] = mapped_column(String(64), default="Intake", index=True)
     state: Mapped[str] = mapped_column(String(32), default=UseCaseState.Active.value)
+    state_reason: Mapped[str] = mapped_column(Text, default="")
     priority: Mapped[str] = mapped_column(String(16), default=Priority.Medium.value)
     health: Mapped[str] = mapped_column(String(32), default=Health.OnTrack.value)
-    health_suggested: Mapped[str | None] = mapped_column(String(32), nullable=True)
     owner_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("resources.id"), nullable=True)
     sponsor: Mapped[str] = mapped_column(String(256), default="")
     target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -118,6 +119,8 @@ class UseCase(Base):
     rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
     custom_fields: Mapped[dict] = mapped_column(JSON, default=dict)
     architecture: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    architecture_revisions: Mapped[list] = mapped_column(JSON, default=list)
+    baseline: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     commission: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     illustrative: Mapped[bool] = mapped_column(Boolean, default=False)
     version: Mapped[int] = mapped_column(Integer, default=1)
@@ -131,6 +134,7 @@ class UseCase(Base):
 
 class ChecklistItem(Base):
     __tablename__ = "checklist_items"
+    __table_args__ = (UniqueConstraint("use_case_id", "stage", "title", name="uq_checklist_stage_title"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     use_case_id: Mapped[str] = mapped_column(String(36), ForeignKey("use_cases.id"), index=True)
     stage: Mapped[str] = mapped_column(String(64))
@@ -171,6 +175,7 @@ class Dependency(Base):
     next_action: Mapped[str] = mapped_column(Text, default="")
     evidence: Mapped[str] = mapped_column(Text, default="")
     use_case_ids: Mapped[list] = mapped_column(JSON, default=list)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     version: Mapped[int] = mapped_column(Integer, default=1)
 
 
@@ -194,6 +199,8 @@ class AuditLog(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     who: Mapped[str] = mapped_column(String(256))
     what: Mapped[str] = mapped_column(String(400))
+    reason: Mapped[str] = mapped_column(Text, default="")
+    use_case_ids: Mapped[list] = mapped_column(JSON, default=list)
     changes: Mapped[list] = mapped_column(JSON, default=list)
 
 
@@ -238,8 +245,10 @@ class Report(Base):
     start: Mapped[date] = mapped_column(Date)
     end: Mapped[date] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(32), default="Draft")
+    kind: Mapped[str] = mapped_column(String(16), default="weekly")
     body: Mapped[str] = mapped_column(Text, default="")
     refs: Mapped[list] = mapped_column(JSON, default=list)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     version: Mapped[int] = mapped_column(Integer, default=1)
 
@@ -261,6 +270,7 @@ class DataProduct(Base):
 class Snapshot(Base):
     __tablename__ = "snapshots"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    day: Mapped[date] = mapped_column(Date, unique=True, index=True, default=date.today)
     taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)
 
