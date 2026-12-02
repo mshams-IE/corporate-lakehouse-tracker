@@ -14,7 +14,26 @@ from app.auth import CurrentUser, get_current_user, manager
 from app.config import get_settings
 from app.database import get_db
 from app.demo import load_demo
-from app.models import LifecycleStage, Role, UserRole, WorkspaceMeta
+from app.models import (
+    ActionItem,
+    AdvisoryCache,
+    AlertSnooze,
+    AuditLog,
+    ChecklistItem,
+    DataProduct,
+    Dependency,
+    EffortEntry,
+    LifecycleStage,
+    MeetingReview,
+    PortfolioView,
+    Report,
+    ReportTemplate,
+    Resource,
+    Role,
+    Snapshot,
+    UserRole,
+    WorkspaceMeta,
+)
 from app.services.audit import log_change
 from app.services.backup import make_backup
 from app.services.lifecycle import get_thresholds, seed_checklist_for_use_case, stage_rows
@@ -182,6 +201,41 @@ def delete_member(username: str, user: CurrentUser = Depends(manager), db: Sessi
 def load_demo_data(user: CurrentUser = Depends(manager), db: Session = Depends(get_db)):
     if not load_demo(db):
         raise HTTPException(409, "The workspace already has use cases. Demo data only loads into an empty workspace.")
+    return {"ok": True}
+
+
+WORKSPACE_RECORDS = (
+    EffortEntry,
+    ActionItem,
+    ChecklistItem,
+    Dependency,
+    Report,
+    ReportTemplate,
+    MeetingReview,
+    Snapshot,
+    DataProduct,
+    AdvisoryCache,
+    AlertSnooze,
+    PortfolioView,
+    UseCase,
+    Resource,
+    AuditLog,
+)
+
+
+class ClearIn(BaseModel):
+    confirm: str
+
+
+@router.post("/settings/clear-workspace")
+def clear_workspace(body: ClearIn, user: CurrentUser = Depends(manager), db: Session = Depends(get_db)):
+    """Remove every record (use cases, team, effort, reports, templates, history). Lifecycle, roles, blueprint and custom field definitions stay."""
+    if body.confirm != "CLEAR":
+        raise HTTPException(400, "Type CLEAR to confirm.")
+    for model in WORKSPACE_RECORDS:
+        db.query(model).delete(synchronize_session=False)
+    log_change(db, user.username, "Cleared the workspace: all use cases, team, effort, reports, templates and history removed", [])
+    db.commit()
     return {"ok": True}
 
 

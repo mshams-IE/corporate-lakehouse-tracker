@@ -123,10 +123,7 @@ def patch_use_case(case_id: str, body: PatchUseCase, user: CurrentUser = Depends
     return {"version": uc.version, "changed": len(changes)}
 
 
-@router.delete("/use-cases/{case_id}")
-def delete_use_case(case_id: str, user: CurrentUser = Depends(manager), db: Session = Depends(get_db)):
-    uc = _case(db, case_id)
-    name = uc.name
+def _unlink_case(db: Session, case_id: str) -> None:
     for dep in db.query(Dependency).all():
         if case_id in (dep.use_case_ids or []):
             dep.use_case_ids = [i for i in dep.use_case_ids if i != case_id]
@@ -134,10 +131,34 @@ def delete_use_case(case_id: str, user: CurrentUser = Depends(manager), db: Sess
         e.use_case_id = None
     for r in db.query(Report).filter(Report.use_case_id == case_id):
         r.use_case_id = None
+
+
+@router.delete("/use-cases/{case_id}")
+def delete_use_case(case_id: str, user: CurrentUser = Depends(manager), db: Session = Depends(get_db)):
+    uc = _case(db, case_id)
+    name = uc.name
+    _unlink_case(db, case_id)
     db.delete(uc)
     log_change(db, user.username, f"Deleted use case {name}", [{"path": f"use_cases/{case_id}", "before": name, "after": None}], use_case_ids=[case_id])
     db.commit()
     return {"ok": True}
+
+
+class BulkDelete(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=200)
+
+
+@router.post("/use-cases/bulk-delete")
+def bulk_delete(body: BulkDelete, user: CurrentUser = Depends(manager), db: Session = Depends(get_db)):
+    cases = [_case(db, case_id) for case_id in dict.fromkeys(body.ids)]
+    for uc in cases:
+        _unlink_case(db, uc.id)
+        db.delete(uc)
+    names = ", ".join(uc.name for uc in cases)
+    changes = [{"path": f"use_cases/{uc.id}", "before": uc.name, "after": None} for uc in cases]
+    log_change(db, user.username, f"Deleted {len(cases)} use case(s): {names}"[:500], changes, use_case_ids=[uc.id for uc in cases])
+    db.commit()
+    return {"deleted": len(cases)}
 
 
 class StageIn(BaseModel):
