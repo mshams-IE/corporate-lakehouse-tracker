@@ -1,27 +1,22 @@
 /* Revamp: executive Today, summary-first use case, SteerCo mode. */
 
 :root {
-  --rv-brand: #087563;
   --rv-ok: #1f9d6b;
   --rv-review: #e07b1a;
   --rv-risk: #d08a12;
   --rv-blocked: #d6453d;
   --rv-hold: #9aaba7;
-  --rv-tint: #eaf2ee;
   --rv-shadow: 0 1px 2px rgba(15, 42, 48, 0.06), 0 8px 24px -12px rgba(15, 42, 48, 0.18);
-  --rv-hero: linear-gradient(135deg, #06453f 0%, #087563 60%, #0b8a70 100%);
+  /* --rv-brand, --rv-tint and --rv-hero come from the active brand theme (src/theme/brand.ts). */
 }
 
 [data-mantine-color-scheme='dark'] {
-  --rv-brand: #3fbf9b;
   --rv-ok: #3cc48d;
   --rv-review: #f19445;
   --rv-risk: #e9a93a;
   --rv-blocked: #f06a60;
   --rv-hold: #5f7470;
-  --rv-tint: #16262b;
   --rv-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
-  --rv-hero: linear-gradient(135deg, #0c2b2a 0%, #0f3d37 60%, #125046 100%);
 }
 
 .rv-page {
@@ -192,7 +187,7 @@
 }
 
 .rv-brief--live {
-  border-color: rgba(255, 179, 138, 0.55);
+  border-color: color-mix(in srgb, var(--brand-accent-light) 55%, transparent);
 }
 
 .rv-brief-lines {
@@ -217,12 +212,12 @@
   height: 6px;
   margin-top: 7px;
   border-radius: 50%;
-  background: #ffb38a;
+  background: var(--brand-accent-light);
   flex: 0 0 auto;
 }
 
 .rv-brief-lines a {
-  color: #ffd2b8 !important;
+  color: var(--brand-accent-pale) !important;
 }
 
 .rv-hero-btn-ghost {
@@ -549,8 +544,8 @@
 }
 
 .rv-step[data-state='current'] {
-  background: #087563;
-  color: #fff;
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
 }
 
 .rv-step[data-state='current'] span {
@@ -974,7 +969,7 @@
   background: var(--rv-hero);
   color: #fff;
   font-weight: 600;
-  box-shadow: 0 8px 18px -10px rgba(8, 117, 99, 0.8);
+  box-shadow: 0 8px 18px -10px rgba(var(--brand-primary-rgb), 0.8);
 }
 
 .rv-nav-item[data-active] .rv-nav-icon {
@@ -1009,8 +1004,8 @@
 }
 
 .rv-nav-badge--new {
-  color: #c24100;
-  background: rgba(255, 85, 0, 0.12);
+  color: var(--brand-accent-text);
+  background: rgba(var(--brand-accent-rgb), 0.12);
   font-size: 10px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1039,9 +1034,6 @@
   color: var(--rv-brand);
 }
 
-[data-mantine-color-scheme='dark'] .rv-nav-badge--new {
-  color: #ff9a66;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .rv-nav-item,

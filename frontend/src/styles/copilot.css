@@ -1,16 +1,16 @@
 .copilot-message-ai {
-  border-color: rgba(255, 85, 0, 0.25);
-  background: linear-gradient(135deg, rgba(255, 85, 0, 0.04) 0%, transparent 60%);
+  border-color: rgba(var(--brand-accent-rgb), 0.25);
+  background: linear-gradient(135deg, rgba(var(--brand-accent-rgb), 0.04) 0%, transparent 60%);
 }
 
 .copilot-suggestion-chip {
   transition: transform 150ms ease, border-color 150ms ease;
-  border-color: rgba(255, 85, 0, 0.2);
+  border-color: rgba(var(--brand-accent-rgb), 0.2);
 }
 
 .copilot-suggestion-chip:hover {
   transform: translateY(-1px);
-  border-color: rgba(255, 85, 0, 0.45);
+  border-color: rgba(var(--brand-accent-rgb), 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {

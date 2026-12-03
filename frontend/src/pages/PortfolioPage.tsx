@@ -307,7 +307,7 @@ export function PortfolioPage() {
       {tab === 'grid' && (
         <>
           {selected.length > 0 && (
-            <Paper withBorder p="xs" bg="var(--mantine-color-lakehouse-0)">
+            <Paper withBorder p="xs" bg="var(--mantine-color-brand-0)">
               <Group justify="space-between">
                 <Text size="sm" fw={600}>
                   {selected.length} selected

@@ -1,20 +1,13 @@
 /* Monjez: fixed rail on the right edge, a floating panel beside it, and the animated robot. */
 
 :root {
-  --monjez-brand: #087563;
-  --monjez-ai: #ff5500;
-  --monjez-ai-soft: rgba(255, 85, 0, 0.1);
-  --monjez-visor: #0b1419;
-  --monjez-eye: #4fd1a5;
-  --monjez-eye-busy: #ffb38a;
+  /* --monjez-brand, --monjez-ai, --monjez-ai-soft, --monjez-ai-glow, --monjez-visor, --monjez-eye and
+     --monjez-eye-busy come from the active brand theme (src/theme/brand.ts). */
   --monjez-shadow: 0 18px 40px -16px rgba(15, 42, 48, 0.45);
   --monjez-rail-width: 72px;
 }
 
 [data-mantine-color-scheme='dark'] {
-  --monjez-brand: #3fbf9b;
-  --monjez-ai: #ff7a3d;
-  --monjez-ai-soft: rgba(255, 122, 61, 0.14);
   --monjez-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.7);
 }
 
@@ -430,7 +423,7 @@
 
   .monjez-rail--thinking,
   .monjez-rail--streaming {
-    box-shadow: var(--monjez-shadow), 0 0 0 4px var(--monjez-ai-soft), 0 0 22px 2px rgba(255, 85, 0, 0.35);
+    box-shadow: var(--monjez-shadow), 0 0 0 4px var(--monjez-ai-soft), 0 0 22px 2px var(--monjez-ai-glow);
   }
 }
 
@@ -498,7 +491,7 @@
     filter: none;
   }
   to {
-    filter: drop-shadow(0 0 3px #ff7a3d);
+    filter: drop-shadow(0 0 3px var(--monjez-ai));
   }
 }
 

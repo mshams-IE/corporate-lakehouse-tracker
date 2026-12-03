@@ -4,7 +4,7 @@
   margin-bottom: 14px;
   padding: 8px 12px;
   border-radius: 10px;
-  background: var(--monjez-ai-soft, rgba(255, 85, 0, 0.1));
+  background: var(--monjez-ai-soft);
 }
 
 .lh-detail {

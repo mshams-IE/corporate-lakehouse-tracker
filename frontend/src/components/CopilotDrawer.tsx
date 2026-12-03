@@ -117,7 +117,7 @@ export function CopilotDrawer() {
           </Tooltip>
           <CloseButton aria-label="Close Monjez" onClick={copilot.close} />
         </header>
-        <Tabs value={copilot.tab} onChange={(v) => copilot.setTab((v ?? 'ask') as CopilotTab)} keepMounted className="monjez-tabs" color="orange">
+        <Tabs value={copilot.tab} onChange={(v) => copilot.setTab((v ?? 'ask') as CopilotTab)} keepMounted className="monjez-tabs" color="accent">
           <Tabs.List px="sm">
             {TABS.map((t) => (
               <Tabs.Tab key={t.value} value={t.value}>
@@ -281,7 +281,7 @@ function AskPanel({suggestions}: {suggestions: string[]}) {
       </ScrollArea>
       <Stack gap={6} px="md" py="sm" className="monjez-suggestions">
         {suggestions.map((s) => (
-          <Button key={s} className="copilot-suggestion-chip" variant="light" color="orange" size="compact-sm" justify="flex-start" disabled={busy} onClick={() => void send(s)} styles={{root: {height: 'auto'}, label: {whiteSpace: 'normal', textAlign: 'left', lineHeight: 1.35}}} py={6}>
+          <Button key={s} className="copilot-suggestion-chip" variant="light" color="accent" size="compact-sm" justify="flex-start" disabled={busy} onClick={() => void send(s)} styles={{root: {height: 'auto'}, label: {whiteSpace: 'normal', textAlign: 'left', lineHeight: 1.35}}} py={6}>
             {s}
           </Button>
         ))}

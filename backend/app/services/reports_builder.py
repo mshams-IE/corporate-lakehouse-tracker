@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models import ActionItem, AuditLog, ChecklistItem, Dependency, EffortEntry, Report, Resource, UseCase, UseCaseState, WorkspaceMeta, new_id
 from app.services.alerts import compute_alerts
 from app.services.lifecycle import build_health_context, suggest_health
+from app.services import brand_style
 from app.services.metrics import effort_totals, kpi_trends, latest_steerco, pipeline_counts, steerco_delta, today_kpis, upcoming
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "reports" / "templates"
@@ -268,6 +269,7 @@ def digest_context(db: Session) -> dict:
     for c in db.query(UseCase).filter(UseCase.state == UseCaseState.Active.value).order_by(UseCase.rank.is_(None), UseCase.rank, UseCase.name):
         rows.append({"name": c.name, "stage": c.stage, "health": c.health, "priority": c.priority, "owner": people.get(c.owner_id or "", ""), "target": c.target_date.isoformat() if c.target_date else "", "next": c.next_milestone})
     return {
+        "brand": {**brand_style.palette(), "label": brand_style.label()},
         "as_of": (ws.as_of if ws and ws.as_of else date.today()).isoformat(),
         "kpis": kpis,
         "deltas": trends["deltas"],

@@ -93,7 +93,7 @@ export function UseCasePage() {
           </Group>
         </Stack>
         <Group gap="xs" wrap="wrap">
-          <Button variant="light" color="orange" leftSection={<IconSend size={16} />} loading={stakeholder.isPending} onClick={() => stakeholder.mutate(undefined)}>
+          <Button variant="light" color="accent" leftSection={<IconSend size={16} />} loading={stakeholder.isPending} onClick={() => stakeholder.mutate(undefined)}>
             Draft update
           </Button>
           {editable && (
@@ -159,7 +159,7 @@ export function UseCasePage() {
           <Text size="sm" style={{flex: 1, minWidth: 220}}>
             {data.health_suggestion.reasons.length ? data.health_suggestion.reasons.join(' · ') : 'Recorded facts no longer show a risk.'}
           </Text>
-          <Button size="xs" color="lakehouse" disabled={!editable} loading={acceptHealth.isPending} onClick={() => acceptHealth.mutate(undefined)}>
+          <Button size="xs" color="brand" disabled={!editable} loading={acceptHealth.isPending} onClick={() => acceptHealth.mutate(undefined)}>
             Mark {data.health_suggestion.health}
           </Button>
         </div>
@@ -740,7 +740,7 @@ function EffortPanel({data, people, editable}: {data: UseCaseDetail; people: Per
       <Stack gap={4}>
         {data.effort.map((e) => (
           <Group key={e.id} gap="sm" wrap="nowrap">
-            <Badge color={e.kind === 'Actual' ? 'lakehouse' : 'blue'} variant="light" w={80}>
+            <Badge color={e.kind === 'Actual' ? 'brand' : 'blue'} variant="light" w={80}>
               {e.kind}
             </Badge>
             <Text size="sm" w={90}>

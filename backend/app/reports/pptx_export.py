@@ -1,7 +1,7 @@
-"""Branded SteerCo / weekly deck (python-pptx), using the Corporate Lakehouse palette."""
+"""Branded SteerCo / weekly deck (python-pptx), in the colours of the active brand theme."""
 
 import io
-from pathlib import Path
+import threading
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -9,9 +9,38 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
-LOGO = Path(__file__).parent / "assets" / "cloudera.png"
+from app.services import brand_style
+
 DK1, DK2, LT2, A1, A2, A3 = "102F38", "07574E", "EDF5F2", "087563", "007AA1", "FF6500"
 MUTED, TINT, WARM = "466763", "EDF6F2", "FBF4E7"
+# Set from the active brand at the start of each build (see _use_brand).
+BAR, PAGE, LINE, ON_DEEP, ON_DEEP_SOFT, LABEL = "238E79", "F1F7F5", "CBDDD7", "A9E2CC", "DCFAEE", "ARAMCO COE"
+BRAND_LOGO = None
+PARTNER: dict | None = None
+_build_lock = threading.Lock()
+
+
+def _use_brand() -> None:
+    """Point the module palette at the active brand. Callers hold _build_lock."""
+    global DK2, A1, A2, A3, TINT, BAR, PAGE, LINE, ON_DEEP, ON_DEEP_SOFT, LABEL, BRAND_LOGO, PARTNER
+    theme = brand_style.active_theme()
+    p = brand_style.palette(theme)
+    DK2, A1, A2, A3, TINT, BAR = p["deep"], p["brand"], p["accent"], p["accent_text"], p["tint"], p["brand"]
+    PAGE, LINE, ON_DEEP, ON_DEEP_SOFT = p["page"], p["line"], p["on_deep"], p["on_deep_soft"]
+    LABEL = brand_style.label(theme)
+    BRAND_LOGO = theme.get("logo")
+    PARTNER = theme.get("powered_by")
+
+
+def _picture(slide, src, x, y, width=None, height=None) -> bool:
+    data = brand_style.image_bytes(src)
+    if not data:
+        return False
+    try:
+        slide.shapes.add_picture(data, Inches(x), Inches(y), width=Inches(width) if width else None, height=Inches(height) if height else None)
+        return True
+    except Exception:  # noqa: BLE001 - an unsupported image format just leaves the logo out
+        return False
 BULLETS_PER_SLIDE = 5
 
 
@@ -48,7 +77,7 @@ def _text(slide, text: str, x, y, w, h, size: int, color: str = DK1, bold: bool 
 
 
 def _footer(slide, meta: str, index: int, count: int):
-    _rect(slide, 0.45, 6.95, 12.43, 0.01, "CBDDD7")
+    _rect(slide, 0.45, 6.95, 12.43, 0.01, LINE)
     _text(slide, meta, 0.45, 7.0, 10, 0.3, 11, MUTED)
     _text(slide, f"{index} / {count}", 11.9, 7.0, 1, 0.3, 11, MUTED, align=PP_ALIGN.RIGHT)
 
@@ -56,9 +85,9 @@ def _footer(slide, meta: str, index: int, count: int):
 def _header(slide, section: str, title: str):
     _rect(slide, 0, 0, 13.333, 0.08, A1)
     _rect(slide, 10.9, 0, 2.433, 0.08, A2)
-    _text(slide, f"ARAMCO COE  /  {section.upper()}", 0.45, 0.3, 9, 0.35, 13, A1, True)
-    if LOGO.exists():
-        slide.shapes.add_picture(str(LOGO), Inches(11.35), Inches(0.33), width=Inches(1.5))
+    _text(slide, f"{LABEL}  /  {section.upper()}", 0.45, 0.3, 10.5, 0.35, 13, A1, True)
+    if not _picture(slide, BRAND_LOGO, 11.35, 0.3, height=0.32) and PARTNER:
+        _picture(slide, PARTNER.get("logo"), 11.35, 0.33, width=1.5)
     _text(slide, title, 0.45, 0.72, 12.4, 0.9, 30, DK1, True)
 
 
@@ -68,17 +97,20 @@ def _new_slide(prs):
 
 def cover(prs, title: str, period: str):
     s = _new_slide(prs)
-    _rect(s, 0, 0, 13.333, 7.5, "F1F7F5")
+    _rect(s, 0, 0, 13.333, 7.5, PAGE)
     _rect(s, 0, 0, 13.333, 4.85, DK2)
-    _rect(s, 0, 0, 7.6, 0.08, "078C74")
-    _rect(s, 7.6, 0, 5.733, 0.08, "1B83A2")
-    _text(s, "ARAMCO COE  /  CORPORATE LAKEHOUSE", 0.6, 0.6, 12, 0.4, 16, "A9E2CC", True)
+    _rect(s, 0, 0, 7.6, 0.08, A1)
+    _rect(s, 7.6, 0, 5.733, 0.08, A2)
+    _text(s, LABEL, 0.6, 0.6, 12, 0.4, 16, ON_DEEP, True)
     _text(s, "Steering Committee", 0.6, 1.4, 12, 1.2, 54, "FFFFFF", True)
-    _text(s, title, 0.6, 2.75, 12, 1, 26, "DCFAEE")
+    _text(s, title, 0.6, 2.75, 12, 1, 26, ON_DEEP_SOFT)
     _text(s, period, 0.6, 5.2, 12, 0.8, 22, "103C3C")
-    _text(s, "Powered by", 0.6, 6.1, 1.5, 0.3, 13, MUTED)
-    if LOGO.exists():
-        s.shapes.add_picture(str(LOGO), Inches(1.75), Inches(6.18), width=Inches(1.4))
+    if PARTNER:
+        _text(s, "Powered by", 0.6, 6.1, 1.5, 0.3, 13, MUTED)
+        if not _picture(s, PARTNER.get("logo"), 1.75, 6.18, width=1.4):
+            _text(s, PARTNER["name"], 1.75, 6.06, 4, 0.4, 16, A3, True)
+    else:
+        _picture(s, BRAND_LOGO, 0.6, 6.1, height=0.4)
 
 
 def glance_slide(prs, ctx: dict, meta: str):
@@ -94,7 +126,7 @@ def glance_slide(prs, ctx: dict, meta: str):
     for i, (value, label) in enumerate(tiles):
         x = 0.45 + i * 3.14
         _rect(s, x, 1.75, 2.95, 1.35, TINT)
-        _rect(s, x, 1.75, 0.07, 1.35, "238E79")
+        _rect(s, x, 1.75, 0.07, 1.35, BAR)
         _text(s, value, x + 0.25, 1.82, 2.5, 0.7, 36, DK1, True)
         _text(s, label, x + 0.25, 2.55, 2.6, 0.4, 14, MUTED)
     _text(s, "Pipeline", 0.45, 3.35, 5, 0.4, 16, A1, True)
@@ -104,7 +136,7 @@ def glance_slide(prs, ctx: dict, meta: str):
         y = 3.85 + i * 0.31
         _text(s, stage, 0.45, y - 0.03, 1.8, 0.3, 12, DK1)
         width = max(0.05, 8.5 * count / peak)
-        _rect(s, 2.3, y, width, 0.22, "238E79" if stage not in ("On hold", "Rejected") else "A8B7B2")
+        _rect(s, 2.3, y, width, 0.22, BAR if stage not in ("On hold", "Rejected") else "A8B7B2")
         _text(s, str(count), 2.4 + width, y - 0.04, 0.8, 0.3, 12, MUTED)
     return s
 
@@ -117,7 +149,7 @@ def bullet_slides(prs, section: str, lines: list[dict], meta: str, warm: bool = 
         for i, line in enumerate(chunk):
             y = 1.85 + i * 0.98
             _rect(s, 0.45, y, 12.43, 0.88, WARM if warm else TINT)
-            _rect(s, 0.45, y, 0.06, 0.88, A3 if warm else "238E79")
+            _rect(s, 0.45, y, 0.06, 0.88, A3 if warm else BAR)
             _text(s, line["text"], 0.7, y + 0.04, 12, 0.8, 15, "183E39", anchor=MSO_ANCHOR.MIDDLE)
         if not chunk:
             _text(s, "Nothing to report.", 0.7, 2.0, 8, 0.5, 16, MUTED)
@@ -136,7 +168,7 @@ def case_slide(prs, d: dict, meta: str):
     _header(s, "Use case", _clip(d["name"], 60))
     _rect(s, 0.45, 1.75, 4.1, 4.95, TINT)
     health = d["health"]
-    _rect(s, 0.45, 1.75, 0.07, 4.95, HEALTH_COLOR.get(health, "238E79"))
+    _rect(s, 0.45, 1.75, 0.07, 4.95, HEALTH_COLOR.get(health, BAR))
     rows = [
         ("Stage", d["stage"] + ("" if d["state"] == "Active" else f" ({d['state']})")),
         ("Health", health),
@@ -210,6 +242,12 @@ def architecture_slide(prs, arch: dict, meta: str):
 
 
 def build_deck(title: str, period: str, structure: dict, ctx: dict | None = None, architectures: list[dict] | None = None, details: list[dict] | None = None) -> bytes:
+    with _build_lock:
+        _use_brand()
+        return _build_deck(title, period, structure, ctx, architectures, details)
+
+
+def _build_deck(title: str, period: str, structure: dict, ctx: dict | None, architectures: list[dict] | None, details: list[dict] | None) -> bytes:
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
@@ -234,6 +272,12 @@ def build_deck(title: str, period: str, structure: dict, ctx: dict | None = None
 
 
 def build_architecture_deck(arch: dict) -> bytes:
+    with _build_lock:
+        _use_brand()
+        return _build_architecture_deck(arch)
+
+
+def _build_architecture_deck(arch: dict) -> bytes:
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)

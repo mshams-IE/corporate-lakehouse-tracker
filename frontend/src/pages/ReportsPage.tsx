@@ -51,7 +51,7 @@ export function ReportsPage() {
         <Stack w={290} style={{flexShrink: 0}} gap="xs">
           {list.data.length === 0 && <EmptyState title="No reports yet">Draft your first weekly status.</EmptyState>}
           {list.data.map((r) => (
-            <Paper key={r.id} withBorder p="sm" style={{cursor: 'pointer', borderColor: r.id === selected ? 'var(--mantine-color-lakehouse-6)' : undefined}} onClick={() => setSelected(r.id)} data-testid="report-item">
+            <Paper key={r.id} withBorder p="sm" style={{cursor: 'pointer', borderColor: r.id === selected ? 'var(--mantine-color-brand-6)' : undefined}} onClick={() => setSelected(r.id)} data-testid="report-item">
               <Text size="sm" fw={600}>
                 {r.name}
               </Text>

@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {brandRuntime, rgbList} from '../theme/brand';
 import type {PlatformBlock, PlatformData, PortfolioRow} from '../types';
 
 /**
@@ -9,19 +10,20 @@ import type {PlatformBlock, PlatformData, PortfolioRow} from '../types';
  */
 export const LAKEHOUSE_SRC = '/lakehouse/data-lakehouse.html';
 
-const STYLE = `
+/** Overlay styles in the active brand's colours. */
+const overlayStyle = (brand: string, accent: string, brandRgb: string, accentRgb: string) => `
 .ucb{position:absolute;top:-17px;right:-24px;margin:0;min-width:38px;height:38px;padding:0 10px;border-radius:19px;display:grid;place-items:center;
-  background:#087563;color:#fff;font:800 21px/1 var(--head,system-ui);box-shadow:0 4px 12px rgba(8,117,99,.35),0 0 0 3px #fff;z-index:9;pointer-events:none;
+  background:${brand};color:#fff;font:800 21px/1 var(--head,system-ui);box-shadow:0 4px 12px rgba(${brandRgb},.35),0 0 0 3px #fff;z-index:9;pointer-events:none;
   animation:ucb-pop .35s cubic-bezier(.3,1.6,.5,1) both}
 .gov2>.ucb,.j52b>.ucb{position:static;flex:none;margin-left:12px;box-shadow:none}
-.gov2>.ucb{background:#fff;color:#087563}
+.gov2>.ucb{background:#fff;color:${brand}}
 .ucb.zero{background:#9FB2C6;box-shadow:0 0 0 3px #fff}
 @keyframes ucb-pop{from{transform:scale(0)}to{transform:scale(1)}}
 .ucb-hit{cursor:pointer}
-.ucb-hit:hover{outline:2px solid rgba(8,117,99,.45);outline-offset:4px;border-radius:12px}
-.ucb-sel{outline:3px solid #FF5500!important;outline-offset:5px;border-radius:12px}
+.ucb-hit:hover{outline:2px solid rgba(${brandRgb},.45);outline-offset:4px;border-radius:12px}
+.ucb-sel{outline:3px solid ${accent}!important;outline-offset:5px;border-radius:12px}
 html.ucb-trace .ucb-off{opacity:.16!important;filter:grayscale(1)!important;transition:opacity .4s,filter .4s}
-html.ucb-trace .ucb-on{filter:drop-shadow(0 0 10px rgba(255,85,0,.75)) drop-shadow(0 0 2px rgba(255,85,0,.9))!important;transition:filter .4s}
+html.ucb-trace .ucb-on{filter:drop-shadow(0 0 10px rgba(${accentRgb},.75)) drop-shadow(0 0 2px rgba(${accentRgb},.9))!important;transition:filter .4s}
 html.ucb-case #ctrl,html.ucb-case #progress,html.ucb-case #notesPanel,html.ucb-case #overview,html.ucb-case #toast{display:none!important}
 `;
 
@@ -108,7 +110,7 @@ export function LakehouseFrame({data, rows, mode, focus, selected, onSelect, tit
     if (!doc.getElementById('ucb-style')) {
       const style = doc.createElement('style');
       style.id = 'ucb-style';
-      style.textContent = STYLE;
+      style.textContent = overlayStyle(brandRuntime.primary, brandRuntime.accent, rgbList(brandRuntime.primary), rgbList(brandRuntime.accent));
       doc.head.appendChild(style);
     }
     const onClick = (e: MouseEvent) => {

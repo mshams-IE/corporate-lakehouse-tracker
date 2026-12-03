@@ -1,4 +1,4 @@
-import {ActionIcon, AppShell, Badge, Burger, Group, Image, ScrollArea, Text, Tooltip, UnstyledButton} from '@mantine/core';
+import {ActionIcon, AppShell, Badge, Burger, Group, ScrollArea, Text, Tooltip, UnstyledButton} from '@mantine/core';
 import {useQuery} from '@tanstack/react-query';
 import {useDisclosure} from '@mantine/hooks';
 import {Spotlight, spotlight, type SpotlightActionData} from '@mantine/spotlight';
@@ -6,6 +6,9 @@ import {IconBulb, IconFileAnalytics, IconLayoutKanban, IconPresentation, IconSea
 import {Link, Route, Routes, useLocation, useNavigate} from 'react-router-dom';
 import {get} from './api';
 import {PersonAvatar} from './components/Revamp';
+import {BrandLogo, PoweredBy} from './components/BrandMark';
+import {BrandPreviewBar} from './components/BrandSetup';
+import {useBrand} from './lib/brand';
 import type {TodayData} from './types';
 import {ColorSchemeToggle} from './components/ColorSchemeToggle';
 import {CopilotDrawer} from './components/CopilotDrawer';
@@ -50,6 +53,7 @@ export function App() {
   const copilot = useCopilot();
   const state = useAppState();
   const portfolio = usePortfolio();
+  const {theme: brand, previewing} = useBrand();
 
   const actions: SpotlightActionData[] = [
     ...nav.map((n) => ({id: `nav-${n.to}`, label: `Go to ${n.label}`, onClick: () => navigate(n.to)})),
@@ -76,21 +80,25 @@ export function App() {
           <Group h="100%" px="md" justify="space-between" wrap="nowrap">
             <Group gap="sm" wrap="nowrap">
               <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-              <Image src="/aramco-logo.webp" h={28} w="auto" alt="Aramco" />
+              <BrandLogo theme={brand} />
               <div className="app-title">
                 <Text fw={650} lh={1.1}>
-                  Use Case Command Center
+                  {brand.app_title}
                 </Text>
-                <Text size="xs" c="dimmed" lh={1.1} visibleFrom="sm">
-                  Aramco COE · Corporate Lakehouse
-                </Text>
+                {brand.subtitle && (
+                  <Text size="xs" c="dimmed" lh={1.1} visibleFrom="sm">
+                    {brand.subtitle}
+                  </Text>
+                )}
               </div>
             </Group>
             <Group gap="xs" wrap="nowrap">
-              <div className="powered-by-cloudera" title="Powered by Cloudera">
-                <span className="powered-by-label">Powered by</span>
-                <img src="/cloudera.png" alt="Cloudera" className="cloudera-logo" />
-              </div>
+              {previewing && (
+                <Badge color="accent" variant="filled" visibleFrom="sm">
+                  Previewing brand
+                </Badge>
+              )}
+              <PoweredBy theme={brand} />
               <ColorSchemeToggle />
               <Tooltip label="Search (Ctrl/Cmd + K)">
                 <ActionIcon variant="default" aria-label="Search" onClick={() => spotlight.open()}>
@@ -99,7 +107,7 @@ export function App() {
               </Tooltip>
               {info && (
                 <Tooltip label={info.ai.configured ? `Model: ${info.ai.model}` : 'Set CAII_BASE_URL and CAII_MODEL to enable AI'}>
-                  <Badge data-ai-badge={info.ai.configured || undefined} color={info.ai.configured ? 'orange' : 'gray'} variant="light" visibleFrom="sm">
+                  <Badge data-ai-badge={info.ai.configured || undefined} color={info.ai.configured ? 'accent' : 'gray'} variant="light" visibleFrom="sm">
                     {info.ai.configured ? 'AI connected' : 'AI off'}
                   </Badge>
                 </Tooltip>
@@ -180,6 +188,7 @@ export function App() {
         </AppShell.Main>
       </AppShell>
       <CopilotDrawer />
+      <BrandPreviewBar />
     </>
   );
 }

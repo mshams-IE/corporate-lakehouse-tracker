@@ -200,7 +200,7 @@ export function TodayPage() {
               <Button
                 size="xs"
                 variant="white"
-                color="orange"
+                color="accent"
                 leftSection={<IconSparkles size={14} />}
                 loading={generate.isPending}
                 disabled={!data.ai.configured || !can.contributor}
