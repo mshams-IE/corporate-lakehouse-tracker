@@ -1,13 +1,15 @@
-import {Alert, Anchor, Badge, Box, Button, Card, Checkbox, Group, List, Menu, Modal, NumberInput, Paper, RingProgress, ScrollArea, SegmentedControl, Select, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip} from '@mantine/core';
-import {IconArrowRight, IconChevronDown, IconFileText, IconPlayerPause, IconPlayerPlay, IconSend, IconTrash, IconX} from '@tabler/icons-react';
+import {Alert, Anchor, Badge, Box, Button, Checkbox, Group, Menu, Modal, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title, UnstyledButton} from '@mantine/core';
+import {IconArrowRight, IconCheck, IconChevronDown, IconPencil, IconFileText, IconPlayerPause, IconPlayerPlay, IconSend, IconTrash, IconX} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
-import {Link, useNavigate, useParams} from 'react-router-dom';
+import {Link, useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import {del, get, patch, post} from '../api';
 import {useGateFlow} from '../components/GateDialog';
 import {EmptyState, ErrorBox, HealthBadge, Loading, ModeTag, PersonSelect, PriorityBadge, StateBadge} from '../components/ui';
 import {ago, describeValue, fmtDate, fmtDateTime, pct, shortWeek} from '../lib/format';
 import {useAction, useCan, usePortfolio} from '../lib/hooks';
+import {HealthChip, PersonAvatar, Ring} from '../components/Revamp';
+import {CasePath} from '../components/CasePath';
 import type {ActionItem, ChecklistItem, Dependency, EffortEntry, Health, Person, UseCaseDetail} from '../types';
 
 const ArchitectureEditor = lazy(() => import('../components/ArchitectureEditor'));
@@ -41,6 +43,10 @@ export function UseCasePage() {
   const [stateModal, setStateModal] = useState<'On hold' | 'Rejected' | null>(null);
   const [stateReason, setStateReason] = useState('');
   const [update, setUpdate] = useState<{message: string; mode: string} | null>(null);
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<string>(searchParams.get('tab') ?? 'summary');
+  const tabParam = searchParams.get('tab');
+  useEffect(() => setTab(tabParam ?? 'summary'), [id, tabParam]);
   const people = portfolio.data?.people ?? [];
 
   const setState = useAction((p: {state: string; reason?: string}) => post(`/api/use-cases/${id}/state`, p), {ok: 'State updated', onDone: () => setStateModal(null)});
@@ -66,8 +72,8 @@ export function UseCasePage() {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Stack gap={4}>
+      <Group justify="space-between" align="flex-start" wrap="wrap">
+        <Stack gap={4} style={{minWidth: 0}}>
           <Anchor component={Link} to="/portfolio" size="sm">
             ← Portfolio
           </Anchor>
@@ -86,10 +92,15 @@ export function UseCasePage() {
             )}
           </Group>
         </Stack>
-        <Group gap="xs" wrap="nowrap">
-          <Button variant="default" leftSection={<IconSend size={16} />} loading={stakeholder.isPending} onClick={() => stakeholder.mutate(undefined)}>
+        <Group gap="xs" wrap="wrap">
+          <Button variant="light" color="accent" leftSection={<IconSend size={16} />} loading={stakeholder.isPending} onClick={() => stakeholder.mutate(undefined)}>
             Draft update
           </Button>
+          {editable && (
+            <Button variant="default" leftSection={<IconPencil size={16} />} onClick={() => setTab('overview')}>
+              Edit
+            </Button>
+          )}
           {can.contributor && (
             <Button variant="default" leftSection={<IconFileText size={16} />} loading={caseReport.isPending} onClick={() => caseReport.mutate(undefined)}>
               Report on this use case
@@ -139,64 +150,56 @@ export function UseCasePage() {
         </Group>
       </Group>
 
-      <Card withBorder p="md" radius="md">
-        <Group justify="space-between" wrap="nowrap" align="center">
-          <ScrollArea style={{flex: 1}} type="never">
-            <Group gap={6} wrap="nowrap">
-              {data.stages.map((s, i) => (
-                <Badge
-                  key={s.name}
-                  size="lg"
-                  radius="sm"
-                  variant={i === stageIdx ? 'filled' : i < stageIdx ? 'light' : 'outline'}
-                  color={i <= stageIdx ? 'lakehouse' : 'gray'}
-                  style={{cursor: can.manager ? 'pointer' : 'default', flexShrink: 0}}
-                  onClick={() => can.manager && s.name !== uc.stage && move(s.name)}
-                >
-                  {i + 1}. {s.name}
-                </Badge>
-              ))}
-            </Group>
-          </ScrollArea>
-          <Tooltip label={sla ? `${data.days_in_stage} days in ${uc.stage}; SLA ${sla} days` : `${data.days_in_stage} days in ${uc.stage}; no SLA set`}>
-            <Group gap="xs" wrap="nowrap">
-              <RingProgress size={52} thickness={6} sections={[{value: slaPct || 0, color: over ? 'red' : slaPct > 75 ? 'yellow' : 'lakehouse'}]} label={<Text ta="center" size="xs" fw={700}>{data.days_in_stage}d</Text>} />
-              <Text size="xs" c={over ? 'red' : 'dimmed'}>
-                {sla ? (over ? `${data.days_in_stage - sla} days over SLA` : `${sla - data.days_in_stage} days to SLA`) : 'No SLA'}
-              </Text>
-            </Group>
-          </Tooltip>
-        </Group>
-        {uc.state === 'Active' && data.next_stage && data.gate_errors.length > 0 && (
-          <Alert color="yellow" mt="sm" title={`Before advancing to ${data.next_stage}`}>
-            <List size="sm">
-              {data.gate_errors.map((e) => (
-                <List.Item key={e}>{e}</List.Item>
-              ))}
-            </List>
-          </Alert>
-        )}
-        {data.health_suggestion.health !== uc.health && (
-          <Alert color={data.health_suggestion.health === 'Blocked' ? 'red' : 'yellow'} mt="sm" title={`Suggested health: ${data.health_suggestion.health}`}>
-            <Group justify="space-between" wrap="nowrap">
-              <Text size="sm">{data.health_suggestion.reasons.length ? data.health_suggestion.reasons.join('; ') : 'Recorded facts no longer show a risk.'}</Text>
-              <Button size="compact-sm" variant="light" disabled={!editable} loading={acceptHealth.isPending} onClick={() => acceptHealth.mutate(undefined)}>
-                Accept
-              </Button>
-            </Group>
-          </Alert>
-        )}
-      </Card>
+      {uc.state === 'Active' && data.health_suggestion.health !== uc.health && (
+        <div className="rv-suggest" role="status">
+          <span className="rv-chip" style={{color: 'var(--rv-review)', background: 'color-mix(in srgb, var(--rv-review) 16%, transparent)'}}>
+            <i style={{background: 'var(--rv-review)'}} />
+            Rules suggest: {data.health_suggestion.health}
+          </span>
+          <Text size="sm" style={{flex: 1, minWidth: 220}}>
+            {data.health_suggestion.reasons.length ? data.health_suggestion.reasons.join(' · ') : 'Recorded facts no longer show a risk.'}
+          </Text>
+          <Button size="xs" color="brand" disabled={!editable} loading={acceptHealth.isPending} onClick={() => acceptHealth.mutate(undefined)}>
+            Mark {data.health_suggestion.health}
+          </Button>
+        </div>
+      )}
 
-      <Tabs defaultValue="overview" keepMounted={false}>
+      <Paper className="rv-card" p="sm">
+        <div className="rv-stepper" style={{gridTemplateColumns: `repeat(${data.stages.length}, minmax(84px, 1fr))`}}>
+          {data.stages.map((s, i) => {
+            const clickable = can.manager && s.name !== uc.stage;
+            return (
+              <UnstyledButton
+                key={s.name}
+                className="rv-step"
+                data-state={i < stageIdx ? 'done' : i === stageIdx ? 'current' : 'todo'}
+                data-clickable={clickable || undefined}
+                disabled={!clickable}
+                title={clickable ? `Move to ${s.name}` : undefined}
+                onClick={() => clickable && move(s.name)}
+              >
+                <b>{s.name}</b>
+                <span>{i < stageIdx ? 'Done' : i === stageIdx ? `Since ${fmtDate(uc.stage_entered_at).replace(/, \d{4}$/, '')}` : s.sla_days ? `SLA ${s.sla_days}d` : '—'}</span>
+              </UnstyledButton>
+            );
+          })}
+        </div>
+      </Paper>
+
+      <Tabs value={tab} onChange={(v) => setTab(v ?? 'summary')} keepMounted={false}>
         <Tabs.List>
-          <Tabs.Tab value="overview">Overview</Tabs.Tab>
+          <Tabs.Tab value="summary">Summary</Tabs.Tab>
+          <Tabs.Tab value="overview">Details</Tabs.Tab>
           <Tabs.Tab value="checklist">Checklist ({pct(data.checklist.filter((c) => c.status !== 'Open').length, data.checklist.length)}%)</Tabs.Tab>
           <Tabs.Tab value="work">Actions &amp; dependencies</Tabs.Tab>
           <Tabs.Tab value="effort">Effort</Tabs.Tab>
           <Tabs.Tab value="architecture">Architecture</Tabs.Tab>
           <Tabs.Tab value="activity">Activity</Tabs.Tab>
         </Tabs.List>
+        <Tabs.Panel value="summary" pt="md">
+          <Summary data={data} people={people} slaPct={slaPct} over={over} onTab={setTab} />
+        </Tabs.Panel>
         <Tabs.Panel value="overview" pt="md">
           <Overview data={data} people={people} editable={editable} customFields={portfolio.data?.custom_fields ?? []} />
         </Tabs.Panel>
@@ -210,6 +213,7 @@ export function UseCasePage() {
           <EffortPanel data={data} people={people} editable={editable} />
         </Tabs.Panel>
         <Tabs.Panel value="architecture" pt="md">
+          <CasePath caseId={id} />
           <Suspense fallback={<Loading />}>
             <ArchitectureEditor caseId={id} caseName={uc.name} editable={editable} canApprove={can.manager} />
           </Suspense>
@@ -245,6 +249,253 @@ export function UseCasePage() {
           </Stack>
         )}
       </Modal>
+    </Stack>
+  );
+}
+
+function daysUntil(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number);
+  const now = new Date();
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+}
+
+/** Read-first view: what a sponsor or lead needs at a glance. Editing lives on the Details tab. */
+function Summary({data, people, slaPct, over, onTab}: {data: UseCaseDetail; people: Person[]; slaPct: number; over: boolean; onTab: (t: string) => void}) {
+  const uc = data.use_case;
+  const name = (pid: string | null) => people.find((p) => p.id === pid)?.name ?? '';
+  const owner = name(uc.owner_id);
+  const stepItems = data.checklist.filter((c) => c.stage === uc.stage);
+  const done = data.checklist.filter((c) => c.status !== 'Open').length;
+  const target = uc.target_date ? daysUntil(uc.target_date) : null;
+  const openActions = data.actions.filter((a) => !['Done', 'Not applicable'].includes(a.state));
+  const openDeps = data.dependencies.filter((d) => d.status !== 'Closed');
+  const weeks = Object.entries(
+    data.effort.filter((e) => e.kind === 'Planned' && !e.opening).reduce<Record<string, number>>((acc, e) => ({...acc, [e.week]: (acc[e.week] ?? 0) + e.days}), {}),
+  ).sort(([a], [b]) => a.localeCompare(b));
+  const wmax = Math.max(1, ...weeks.map(([, v]) => v));
+  const slaColor = !data.sla_days ? 'var(--rv-hold)' : over ? 'var(--rv-blocked)' : slaPct > 75 ? 'var(--rv-risk)' : 'var(--rv-brand)';
+  return (
+    <Stack gap="md">
+      <div className="rv-facts">
+        <Paper className="rv-card rv-fact">
+          <Text className="rv-eyebrow">Delivery lead</Text>
+          <Group gap="sm" wrap="nowrap">
+            <PersonAvatar name={owner} size={36} />
+            <div>
+              <Text fw={700}>{owner || 'Not assigned'}</Text>
+              {!owner && (
+                <Text size="xs" c="dimmed">
+                  Assign one on the Details tab
+                </Text>
+              )}
+            </div>
+          </Group>
+        </Paper>
+        <Paper className="rv-card rv-fact">
+          <Text className="rv-eyebrow">Business sponsor</Text>
+          <Text fw={700}>{uc.sponsor || 'Not set'}</Text>
+        </Paper>
+        <Paper className="rv-card rv-fact">
+          <Text className="rv-eyebrow">{uc.date_type || 'Target'} date</Text>
+          <span className="rv-fact-big">{uc.target_date ? fmtDate(uc.target_date) : 'Not set'}</span>
+          {target !== null && (
+            <Badge variant="light" color={target < 0 ? 'red' : target < 21 ? 'yellow' : 'teal'} style={{alignSelf: 'flex-start'}}>
+              {target < 0 ? `${Math.abs(target)} days overdue` : `${target} days to go`}
+            </Badge>
+          )}
+        </Paper>
+        <Paper className="rv-card rv-fact">
+          <Text className="rv-eyebrow">Time in {uc.stage}</Text>
+          <Group gap="sm" wrap="nowrap">
+            <Ring size={54} stroke={7} parts={[{value: slaPct || 0, color: slaColor}, {value: 100 - (slaPct || 0), color: 'transparent'}]} track="var(--rv-tint)" label={`${data.days_in_stage} days in ${uc.stage}`}>
+              <Text fw={700} size="xs">
+                {data.days_in_stage}d
+              </Text>
+            </Ring>
+            <div>
+              <Text fw={700}>{data.sla_days ? `${data.days_in_stage} of ${data.sla_days} days` : `${data.days_in_stage} days`}</Text>
+              <Text size="xs" c={over ? 'red' : 'dimmed'}>
+                {data.sla_days ? (over ? `${data.days_in_stage - data.sla_days} days over SLA` : `${data.sla_days - data.days_in_stage} days left in SLA`) : 'No SLA in this stage'}
+              </Text>
+            </div>
+          </Group>
+        </Paper>
+      </div>
+
+      <Paper className="rv-card" p="md">
+        <Stack gap="sm">
+          <Group justify="space-between">
+            <Text className="rv-eyebrow">Business outcome</Text>
+            <HealthChip row={{state: uc.state, health: uc.health, health_suggested: data.health_suggestion.health}} />
+          </Group>
+          <Text className="rv-outcome">{uc.summary || 'No outcome written yet.'}</Text>
+          {uc.next_milestone && (
+            <Text size="sm" c="dimmed">
+              <Text span fw={600} c="var(--mantine-color-text)">
+                Next milestone:
+              </Text>{' '}
+              {uc.next_milestone}
+            </Text>
+          )}
+          <Group gap="sm" wrap="nowrap">
+            <Text size="xs" c="dimmed" style={{whiteSpace: 'nowrap'}}>
+              Lifecycle checklist
+            </Text>
+            <div className="rv-progress" style={{flex: 1}}>
+              <i style={{width: `${pct(done, data.checklist.length)}%`}} />
+            </div>
+            <Text size="sm" fw={700}>
+              {done} / {data.checklist.length}
+            </Text>
+          </Group>
+        </Stack>
+      </Paper>
+
+      <div className="rv-uc-cols">
+        <Paper className="rv-card" p="md">
+          <Group justify="space-between" mb="sm">
+            <Title order={4}>{uc.stage} checklist</Title>
+            <Anchor size="xs" component="button" onClick={() => onTab('checklist')}>
+              Open checklist
+            </Anchor>
+          </Group>
+          {uc.state === 'Active' && data.next_stage && (
+            <div className="rv-gate">
+              <div>
+                <Text fw={600}>Ready for {data.next_stage}?</Text>
+                <Text size="xs" c="dimmed">
+                  {data.gate_errors.length ? data.gate_errors.join('. ') : 'All gate checks pass.'}
+                </Text>
+              </div>
+              <Badge variant="light" color={data.gate_errors.length ? 'yellow' : 'teal'}>
+                {data.gate_errors.length ? 'Not yet' : 'Ready'}
+              </Badge>
+            </div>
+          )}
+          <ul className="rv-list" style={{marginTop: 8}}>
+            {stepItems.map((c) => (
+              <li key={c.id}>
+                <span className="rv-tick" data-on={c.status === 'Done' || undefined}>
+                  {c.status === 'Done' && <IconCheck size={12} stroke={3} />}
+                </span>
+                <div>
+                  <Text size="sm">{c.title}</Text>
+                  {c.hint && (
+                    <Text size="xs" c="dimmed">
+                      {c.hint}
+                    </Text>
+                  )}
+                </div>
+                <Badge size="sm" variant="light" color={c.status === 'Done' ? 'teal' : 'gray'}>
+                  {c.status}
+                </Badge>
+              </li>
+            ))}
+            {stepItems.length === 0 && (
+              <Text size="sm" c="dimmed">
+                No checklist steps in this stage.
+              </Text>
+            )}
+          </ul>
+        </Paper>
+        <Stack gap="md">
+          <Paper className="rv-card" p="md">
+            <Group justify="space-between" mb="sm">
+              <Title order={4}>Actions and dependencies</Title>
+              <Anchor size="xs" component="button" onClick={() => onTab('work')}>
+                Manage
+              </Anchor>
+            </Group>
+            {openActions.length + openDeps.length === 0 ? (
+              <Text size="sm" c="dimmed">
+                No open actions or dependencies.
+              </Text>
+            ) : (
+              <ul className="rv-list">
+                {openActions.map((a) => {
+                  const overdue = !!a.due && daysUntil(a.due) < 0;
+                  return (
+                    <li key={a.id}>
+                      <PersonAvatar name={name(a.owner_id)} size={22} />
+                      <div>
+                        <Text size="sm">{a.name}</Text>
+                        <Text size="xs" c="dimmed">
+                          {name(a.owner_id) || 'Unassigned'}
+                          {a.due ? ` · due ${fmtDate(a.due)}` : ''}
+                        </Text>
+                      </div>
+                      <Badge size="sm" variant="light" color={overdue ? 'red' : 'gray'}>
+                        {overdue ? 'Overdue' : a.state}
+                      </Badge>
+                    </li>
+                  );
+                })}
+                {openDeps.map((d) => (
+                  <li key={d.id}>
+                    <span className="rv-tick" style={{borderColor: 'var(--rv-risk)'}} />
+                    <div>
+                      <Text size="sm">{d.name}</Text>
+                      <Text size="xs" c="dimmed">
+                        {name(d.owner_id) || 'No owner'} · open since {fmtDate(d.opened_at)}
+                      </Text>
+                    </div>
+                    <Badge size="sm" variant="light" color={d.owner_id ? 'yellow' : 'red'}>
+                      {d.owner_id ? d.status : 'No owner'}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Paper>
+          {weeks.length > 0 && (
+            <Paper className="rv-card" p="md">
+              <Group justify="space-between" mb="sm">
+                <Title order={4}>Planned effort</Title>
+                <Text size="xs" c="dimmed">
+                  {weeks.reduce((a, [, v]) => a + v, 0)} person-days
+                </Text>
+              </Group>
+              <div className="rv-weeks">
+                {weeks.slice(0, 8).map(([w, v]) => (
+                  <div key={w}>
+                    <Text span size="xs" fw={600} c="var(--mantine-color-text)">
+                      {v}
+                    </Text>
+                    <i style={{height: Math.round((v / wmax) * 56) + 4}} />
+                    <span>{shortWeek(w)}</span>
+                  </div>
+                ))}
+              </div>
+            </Paper>
+          )}
+          <Paper className="rv-card" p="md">
+            <Group justify="space-between" mb="sm">
+              <Title order={4}>Recent activity</Title>
+              <Anchor size="xs" component="button" onClick={() => onTab('activity')}>
+                All activity
+              </Anchor>
+            </Group>
+            <ul className="rv-feed">
+              {data.activity.slice(0, 5).map((a) => (
+                <li key={a.id}>
+                  <Text size="sm">{a.what}</Text>
+                  <Text size="xs" c="dimmed">
+                    {a.who} · {ago(a.at)}
+                  </Text>
+                </li>
+              ))}
+              {data.activity.length === 0 && (
+                <li>
+                  <Text size="sm">Created</Text>
+                  <Text size="xs" c="dimmed">
+                    {fmtDate(uc.created_at)}
+                  </Text>
+                </li>
+              )}
+            </ul>
+          </Paper>
+        </Stack>
+      </div>
     </Stack>
   );
 }
@@ -489,7 +740,7 @@ function EffortPanel({data, people, editable}: {data: UseCaseDetail; people: Per
       <Stack gap={4}>
         {data.effort.map((e) => (
           <Group key={e.id} gap="sm" wrap="nowrap">
-            <Badge color={e.kind === 'Actual' ? 'lakehouse' : 'blue'} variant="light" w={80}>
+            <Badge color={e.kind === 'Actual' ? 'brand' : 'blue'} variant="light" w={80}>
               {e.kind}
             </Badge>
             <Text size="sm" w={90}>

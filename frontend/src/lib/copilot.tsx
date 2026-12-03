@@ -8,10 +8,15 @@ interface CopilotCtx {
   tab: CopilotTab;
   reviewId: string | null;
   phase: CopilotPhase;
+  /** A question waiting to be sent by the Ask panel (set by ask()). */
+  pending: string | null;
   open: (tab?: CopilotTab, reviewId?: string | null) => void;
   close: () => void;
   setTab: (tab: CopilotTab) => void;
   setPhase: (phase: CopilotPhase) => void;
+  /** Open Monjez on the Ask tab and send this question. */
+  ask: (question: string) => void;
+  clearPending: () => void;
 }
 
 const Ctx = createContext<CopilotCtx | null>(null);
@@ -21,6 +26,7 @@ export function CopilotProvider({children}: {children: ReactNode}) {
   const [tab, setTab] = useState<CopilotTab>('ask');
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [phase, setPhase] = useState<CopilotPhase>('idle');
+  const [pending, setPending] = useState<string | null>(null);
 
   const open = useCallback((t: CopilotTab = 'ask', id: string | null = null) => {
     setTab(t);
@@ -28,6 +34,15 @@ export function CopilotProvider({children}: {children: ReactNode}) {
     setOpened(true);
     setPhase('idle');
   }, []);
+
+  const ask = useCallback((question: string) => {
+    setTab('ask');
+    setReviewId(null);
+    setOpened(true);
+    setPending(question);
+  }, []);
+
+  const clearPending = useCallback(() => setPending(null), []);
 
   const close = useCallback(() => {
     setOpened(false);
@@ -40,12 +55,15 @@ export function CopilotProvider({children}: {children: ReactNode}) {
       tab,
       reviewId,
       phase,
+      pending,
       open,
       close,
       setTab,
       setPhase,
+      ask,
+      clearPending,
     }),
-    [opened, tab, reviewId, phase, open, close],
+    [opened, tab, reviewId, phase, pending, open, close, ask, clearPending],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

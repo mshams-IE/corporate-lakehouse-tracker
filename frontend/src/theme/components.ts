@@ -1,6 +1,5 @@
 import type {MantineTheme, NavLinkProps} from '@mantine/core';
 import type {MantineThemeComponents} from '@mantine/core';
-import {clouderaOrange, lakehouse} from './tokens';
 
 export const themeComponents: MantineThemeComponents = {
   NavLink: {
@@ -9,7 +8,7 @@ export const themeComponents: MantineThemeComponents = {
         borderRadius: _theme.radius.sm,
         position: 'relative',
         '&[data-active]': {
-          backgroundColor: 'var(--cc-nav-active-bg, rgba(8, 117, 99, 0.1))',
+          backgroundColor: 'var(--cc-nav-active-bg)',
           fontWeight: 600,
         },
         '&[data-active]::before': {
@@ -20,7 +19,7 @@ export const themeComponents: MantineThemeComponents = {
           bottom: '20%',
           width: 3,
           borderRadius: 2,
-          background: lakehouse[6],
+          background: 'var(--brand-primary)',
           transition: 'transform 150ms ease',
         },
         '&:hover [data-nav-icon]': {
@@ -33,8 +32,8 @@ export const themeComponents: MantineThemeComponents = {
     styles: {
       root: {
         '&[data-ai-badge]': {
-          backgroundColor: 'rgba(255, 85, 0, 0.12)',
-          color: clouderaOrange,
+          backgroundColor: 'rgba(var(--brand-accent-rgb), 0.12)',
+          color: 'var(--brand-accent-text)',
         },
       },
     },
@@ -43,7 +42,7 @@ export const themeComponents: MantineThemeComponents = {
     styles: {
       content: {
         '&[data-copilot-drawer]': {
-          borderLeft: `2px solid ${clouderaOrange}`,
+          borderLeft: '2px solid var(--brand-accent)',
         },
       },
     },

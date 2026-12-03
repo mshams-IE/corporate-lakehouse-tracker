@@ -147,3 +147,20 @@ async def test_complete_empty_reports_shape_hint(monkeypatch):
             await complete([{"role": "user", "content": "hi"}])
         assert "Empty completion" in str(exc.value)
         assert "message keys" in str(exc.value)
+
+def test_reasoning_tags_are_split_from_the_answer_in_any_form():
+    from app.ai.inference import _ThinkTagSplitter, strip_reasoning
+
+    def run(chunks):
+        sp = _ThinkTagSplitter()
+        parts = [p for c in chunks for p in sp.feed(c)] + sp.flush()
+        return "".join(t for k, t in parts if k == "answer"), "".join(t for k, t in parts if k == "reasoning")
+
+    answer, reasoning = run(["<mm:", "think>The user said hi.</mm:th", "ink>Hi! ", "Welcome."])
+    assert answer == "Hi! Welcome." and reasoning == "The user said hi."
+    assert run(["<THINKING>x</THINKING>ok"]) == ("ok", "x")
+    assert run(["plan first</think>Answer"]) == ("Answer", "plan first")
+    assert run(["a < b and c<d"]) == ("a < b and c<d", "")
+    assert strip_reasoning("<mm:think>hidden</mm:think>Hi!") == "Hi!"
+    assert strip_reasoning("half a thought</think>Hi!") == "Hi!"
+    assert strip_reasoning("Use <b>bold</b> text") == "Use <b>bold</b> text"

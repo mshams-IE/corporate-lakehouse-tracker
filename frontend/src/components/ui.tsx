@@ -71,7 +71,7 @@ export function ModeTag({mode}: {mode?: string}) {
   if (!mode) return null;
   const ai = mode.startsWith('Connected');
   return (
-    <Badge data-ai-badge={ai || undefined} variant={ai ? 'filled' : 'outline'} color={ai ? 'orange' : 'gray'} size="sm">
+    <Badge data-ai-badge={ai || undefined} variant={ai ? 'filled' : 'outline'} color={ai ? 'accent' : 'gray'} size="sm">
       {ai ? 'AI drafted' : mode}
     </Badge>
   );
@@ -112,12 +112,22 @@ export function SourceLink({source}: {source: string}) {
   );
 }
 
+/** Models sometimes echo the source as plain text, e.g. "[source: use_cases/uc1]"; the link is shown separately. */
+function stripSourceTags(text: string): string {
+  return text.replace(/\s*\[source:\s*[^\]]*\]/gi, '');
+}
+
+/** Models often answer in Markdown; show **bold** as bold instead of raw asterisks. */
+function withBold(text: string): ReactNode[] {
+  return text.split(/\*\*([^*\n]+?)\*\*/g).map((t, j) => (j % 2 ? <strong key={j}>{t}</strong> : t));
+}
+
 export function CitedText({text}: {text: string}) {
   const {cases} = useNames();
   return (
     <>
-      {splitCitations(text).map((part, i) => {
-        if (part.type === 'text') return <span key={i}>{part.text}</span>;
+      {splitCitations(stripSourceTags(text)).map((part, i) => {
+        if (part.type === 'text') return <span key={i}>{withBold(part.text)}</span>;
         const route = sourceRoute(`${part.kind}/${part.id}`);
         const label = part.kind === 'use_cases' ? cases.get(part.id) ?? 'use case' : part.kind === 'dependencies' ? 'dependency' : part.kind;
         return route ? (

@@ -3,6 +3,8 @@ import {IconPlus, IconTrash} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
 import {del, download, get, post, put, upload} from '../api';
+import {useSearchParams} from 'react-router-dom';
+import {BrandSettings} from '../components/BrandSetup';
 import {EmptyState, ErrorBox, Loading, PageHeader} from '../components/ui';
 import {notifyError, useAction, useAppState, useCan} from '../lib/hooks';
 import type {CustomFieldDef, SavedView, SettingsData, StageConfig} from '../types';
@@ -10,15 +12,26 @@ import type {CustomFieldDef, SavedView, SettingsData, StageConfig} from '../type
 export function SettingsPage() {
   const can = useCan();
   const settings = useQuery({queryKey: ['settings'], queryFn: () => get<SettingsData>('/api/settings')});
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') || 'general';
   if (settings.isLoading) return <Loading />;
   if (settings.error || !settings.data) return <ErrorBox error={settings.error} />;
   const s = settings.data;
   return (
     <Stack>
-      <PageHeader title="Settings" subtitle={can.manager ? 'Lifecycle, alerts, people and data for this workspace.' : 'Read-only. Ask a Manager to change settings.'} />
-      <Tabs defaultValue="general" keepMounted={false}>
+      <PageHeader title="Settings" subtitle={can.manager ? 'Brand, lifecycle, alerts, people and data for this workspace.' : 'Read-only. Ask a Manager to change settings.'} />
+      <Tabs
+        value={tab}
+        onChange={(v) => {
+          const next = new URLSearchParams(params);
+          next.set('tab', v ?? 'general');
+          setParams(next, {replace: true});
+        }}
+        keepMounted={false}
+      >
         <Tabs.List>
           <Tabs.Tab value="general">General</Tabs.Tab>
+          <Tabs.Tab value="brand">Brand</Tabs.Tab>
           <Tabs.Tab value="lifecycle">Lifecycle</Tabs.Tab>
           <Tabs.Tab value="people">People and roles</Tabs.Tab>
           <Tabs.Tab value="fields">Fields and views</Tabs.Tab>
@@ -27,6 +40,9 @@ export function SettingsPage() {
         </Tabs.List>
         <Tabs.Panel value="general" pt="md">
           <General s={s} />
+        </Tabs.Panel>
+        <Tabs.Panel value="brand" pt="md">
+          <BrandSettings />
         </Tabs.Panel>
         <Tabs.Panel value="lifecycle" pt="md">
           <Lifecycle s={s} />
@@ -115,7 +131,7 @@ function General({s}: {s: SettingsData}) {
           </Button>
         </Group>
         {test.data && (
-          <Alert color="orange" mt="sm" title="Connected">
+          <Alert color="accent" mt="sm" title="Connected">
             {test.data.model} replied "{test.data.text.trim()}". Structured output {test.data.structured_output ? 'works.' : 'is not available; the app falls back to plain JSON parsing.'}
           </Alert>
         )}

@@ -1,0 +1,85 @@
+/* Platform page: live data around the Corporate Data Lakehouse page. */
+
+.lh-trace {
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--monjez-ai-soft);
+}
+
+.lh-detail {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+}
+
+@media (min-width: 62em) {
+  .lh-detail {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.lh-cases {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lh-case {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--cc-border-subtle);
+  color: inherit;
+  text-decoration: none;
+}
+
+.lh-case:hover {
+  border-color: var(--rv-brand);
+  background: color-mix(in srgb, var(--rv-brand) 5%, transparent);
+}
+
+.lh-case b {
+  display: block;
+  font-size: 13.5px;
+}
+
+.lh-case small {
+  font-size: 11.5px;
+  color: var(--mantine-color-dimmed);
+}
+
+.lh-comp {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--cc-border-subtle);
+}
+
+.lh-bar {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) 1fr 24px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.lh-bar i {
+  height: 8px;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--rv-brand);
+}
+
+.lh-bar b {
+  text-align: right;
+}
+
+.lh-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+}

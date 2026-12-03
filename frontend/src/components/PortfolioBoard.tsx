@@ -35,7 +35,7 @@ function Card({row, draggable}: {row: PortfolioRow; draggable: boolean}) {
 function Column({stage, rows, draggable}: {stage: string; rows: PortfolioRow[]; draggable: boolean}) {
   const {isOver, setNodeRef} = useDroppable({id: stage});
   return (
-    <Paper ref={setNodeRef} w={250} p="xs" withBorder bg={isOver ? 'var(--mantine-color-lakehouse-0)' : 'var(--mantine-color-gray-0)'} style={{flexShrink: 0}} data-testid={`column-${stage}`}>
+    <Paper ref={setNodeRef} w={250} p="xs" withBorder bg={isOver ? 'var(--mantine-color-brand-0)' : 'var(--mantine-color-gray-0)'} style={{flexShrink: 0}} data-testid={`column-${stage}`}>
       <Group justify="space-between" mb="xs">
         <Text fw={650} size="sm">
           {stage}

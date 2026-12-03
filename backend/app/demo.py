@@ -95,6 +95,21 @@ def load_demo(db: Session, today: date | None = None) -> bool:
     _finish(db, uc7, "Live", 3)
     _finish(db, uc9, "Design", 2)
 
+    # Illustrative architectures, so the Platform page shows which blocks each use case relies on.
+    arch = {
+        "uc1": ("Confirmed", [("source", "CRM"), ("source", "SAP"), ("ingest", "Cloudera DataFlow · NiFi"), ("store", "Iceberg on Ozone"), ("store", "Spark"), ("store", "Impala"), ("access", "Ranger"), ("access", "Iceberg MCP"), ("serve", "BI & Analytics"), ("serve", "Finance Agent")]),
+        "uc2": ("Confirmed", [("source", "SharePoint"), ("source", "E-Standards"), ("ingest", "Cloudera DataFlow · NiFi"), ("ingest", "Cloudera AI embeddings"), ("store", "Context Search"), ("store", "OpenSearch"), ("access", "Ranger"), ("access", "Search MCP"), ("access", "Metadata MCP"), ("serve", "Arthur"), ("serve", "Engineering Agent")]),
+        "uc3": ("Confirmed", [("source", "E-Standards"), ("ingest", "Cloudera DataFlow · NiFi"), ("ingest", "Cloudera AI embeddings"), ("store", "Iceberg on Ozone"), ("store", "OpenSearch"), ("access", "Search MCP"), ("serve", "Engineering Agent")]),
+        "uc4": ("To confirm", [("source", "SAP"), ("source", "Co-Planner"), ("ingest", "Cloudera DataFlow · NiFi"), ("store", "Iceberg on Ozone"), ("store", "Spark"), ("store", "Impala"), ("access", "Iceberg MCP"), ("serve", "Planner Agent"), ("serve", "Cloudera AI")]),
+        "uc5": ("Planned", [("source", "SAP"), ("store", "Iceberg on Ozone"), ("store", "Impala"), ("access", "Metadata MCP"), ("serve", "Cloudera AI")]),
+        "uc7": ("Confirmed", [("source", "Corporate PI"), ("source", "Streaming source"), ("ingest", "Kafka"), ("ingest", "Flink"), ("store", "Iceberg on Ozone"), ("store", "Spark"), ("store", "Impala"), ("access", "Ranger"), ("access", "Atlas"), ("serve", "BI & Analytics"), ("serve", "Cloudera AI")]),
+        "uc9": ("To confirm", [("source", "SAP"), ("store", "Iceberg on Ozone"), ("store", "Impala"), ("access", "Ranger"), ("serve", "BI & Analytics")]),
+    }
+    for uc in (uc1, uc2, uc3, uc4, uc5, uc7, uc9):
+        status, parts = arch[uc.id]
+        nodes = [{"id": f"{uc.id}-n{i}", "name": name, "group": group, "status": status} for i, (group, name) in enumerate(parts)]
+        uc.architecture = {"name": uc.name, "status": "Approved" if uc.id in ("uc2", "uc7") else "Draft", "rev": 1, "environment": "Design", "nodes": nodes, "edges": [{"id": f"{a['id']}->{b['id']}", "from": a["id"], "to": b["id"], "label": ""} for a, b in zip(nodes, nodes[1:]) if a["group"] != b["group"]]}
+
     deps = [
         Dependency(id="b1", name="SAP BW access for CRM", owner_id=None, status="Open", delivery_step="Source Inventory", next_action="Confirm source access for the delivery team.", evidence="SteerCo update", use_case_ids=["uc1"], opened_at=_ago(26)),
         Dependency(id="b2", name="iPlant source access", owner_id="sk", status="In progress", delivery_step="Source Inventory", next_action="Confirm access with the iPlant source team.", use_case_ids=["uc3"], opened_at=_ago(18)),

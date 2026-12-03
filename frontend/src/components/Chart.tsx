@@ -4,16 +4,34 @@ import {GridComponent, LegendComponent, MarkLineComponent, TooltipComponent} fro
 import * as echarts from 'echarts/core';
 import {CanvasRenderer} from 'echarts/renderers';
 import type {CSSProperties} from 'react';
+import {brandRuntime} from '../theme/brand';
 
 echarts.use([BarChart, LineChart, CustomChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, CanvasRenderer]);
 
-export const palette = {teal: '#087563', deep: '#07574e', blue: '#007aa1', orange: '#ff6500', amber: '#c08b32', red: '#c0392b', gray: '#a8b7b2', ink: '#102f38'};
+/** Chart colours. `teal`, `deep` and `orange` follow the active brand (primary, deep primary, accent). */
+export const palette = {
+  get teal() {
+    return brandRuntime.primary;
+  },
+  get deep() {
+    return brandRuntime.deep;
+  },
+  get orange() {
+    return brandRuntime.accent;
+  },
+  blue: '#007aa1',
+  amber: '#c08b32',
+  red: '#c0392b',
+  gray: '#a8b7b2',
+  ink: '#102f38',
+};
 
 export function Chart({option, height = 220, onEvents, style}: {option: Record<string, unknown>; height?: number; onEvents?: Record<string, (p: any) => void>; style?: CSSProperties}) {
   return <ReactEChartsCore echarts={echarts} option={option} style={{height, width: '100%', ...style}} onEvents={onEvents} notMerge lazyUpdate />;
 }
 
-export function Sparkline({values, color = palette.teal}: {values: number[]; color?: string}) {
+export function Sparkline({values, color: colorProp}: {values: number[]; color?: string}) {
+  const color = colorProp ?? palette.teal;
   return (
     <Chart
       height={36}

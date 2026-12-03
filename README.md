@@ -40,9 +40,10 @@ This repo **is** the AMP: `.project-metadata.yaml` at the root tells Cloudera AI
    - **`TRACKER_MANAGERS`** (required): your Workbench username, and any other managers, comma-separated.
    - **`CAII_BASE_URL`** / **`CAII_MODEL`**: optional; AI features fall back to workspace rules without them.
    - **`TRACKER_DATA_DIR`**: optional; default `data`.
+   - **`APP_SUBDOMAIN`**: optional; the app's web address, default `usecases`. Subdomains are unique across the workspace, so give each deployment its own (for example `usecases-acme`). If you keep the default and it is already taken, a short suffix from the project id is added and the job log shows the address.
 3. Click **Launch Project**. The AMP runs automatically, in order:
    - **Bootstrap Command Center** (`cml/bootstrap_amp.py`): `pip install`, verify `backend/app/static`, Alembic migrate, seed lifecycle.
-   - **Use Case Command Center** application (`cml/start_app.py` on `CDSW_APP_PORT`, subdomain `usecases`).
+   - **Deploy Command Center web app** (`cml/deploy_app.py`): creates the **Use Case Command Center** application (`cml/start_app.py` on `CDSW_APP_PORT`) on the `APP_SUBDOMAIN` subdomain, or restarts it if it already exists.
 4. When import finishes, open the **Use Case Command Center** application from the project **Applications** tab.
 5. In the app: **Settings → Data** → **Load demo data** (empty workspace) or import legacy data.
 6. Optional: in a project session, `DIGEST_RECIPIENTS=a@x.com python cml/configure_jobs.py` to create or update scheduled digest jobs.
@@ -83,7 +84,7 @@ Some CAI/Nemotron endpoints return an empty string `content` and put the answer 
 The web UI ships as static assets under `backend/app/static/` (built from `frontend/`). **Phase 1** adds:
 
 - **Light default + dark toggle** in the header (saved in browser `localStorage`).
-- **Aramco COE** branding in the shell with **Powered by Cloudera** (orange mark on AI-only surfaces such as منجز Monjez, AI briefs, and AI badges).
+- **Reusable branding** (Settings → Brand). Cloudera is the default brand; Zephyra Energy, a fictitious sample company in the app's original teal look (with Powered by Cloudera), is a built-in brand you can switch to. A manager can add a brand per customer or project: paste the company website to detect its colours and logo, or upload the logo (works offline), pick a suggested palette or enter hex codes, check the live light/dark preview and readability check, then save. The brand's accent colour marks AI-only surfaces such as منجز Monjez, AI briefs and AI badges. Brands are stored in `TRACKER_DATA_DIR/branding.json`, so they survive a workspace reset, and the active brand also styles the SteerCo deck and the weekly digest.
 - **Today** hero brief animation and staggered KPI cards (respects `prefers-reduced-motion`).
 - **منجز Monjez** copilot drawer with a robotic persona and phase-aware status (idle / thinking / streaming / error).
 

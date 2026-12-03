@@ -211,7 +211,36 @@ def test_chat_stream_and_citations(demo, caii, monkeypatch):
 
     install(monkeypatch, sse)
     r = demo.post("/api/chat/stream", json={"question": "what is late?"})
-    assert r.status_code == 200 and r.text == "See [[use_cases/uc1]]"
+    assert r.status_code == 200
+    lines = [json.loads(x) for x in r.text.splitlines() if x]
+    assert "".join(x.get("a", "") for x in lines) == "See [[use_cases/uc1]]"
+
+
+def test_chat_stream_keeps_reasoning_out_of_the_answer(demo, caii, monkeypatch):
+    deltas = [
+        {"reasoning_content": "We need", "content": None},
+        {"reasoning_content": " to check.", "content": None},
+        {"content": "\n\n"},
+        {"content": "Two"},
+        {"content": " use"},
+        {"content": " cases"},
+        {"content": " <think>hidden"},
+        {"content": " note</th"},
+        {"content": "ink> are late."},
+    ]
+
+    def sse(n, body, request):
+        if body.get("stream"):
+            payload = "".join(f"data: {json.dumps({'choices': [{'delta': d}]})}\n\n" for d in deltas) + "data: [DONE]\n\n"
+            return httpx.Response(200, content=payload.encode(), headers={"content-type": "text/event-stream"})
+        return reply("fine")
+
+    install(monkeypatch, sse)
+    r = demo.post("/api/chat/stream", json={"question": "what is late?"})
+    assert r.status_code == 200
+    lines = [json.loads(x) for x in r.text.splitlines() if x]
+    assert "".join(x.get("a", "") for x in lines) == "Two use cases  are late."
+    assert "".join(x.get("r", "") for x in lines) == "We need to check.hidden note"
 
 
 def test_inference_errors_become_json_with_status(demo, caii, monkeypatch):
