@@ -14,7 +14,7 @@ from app.services import brand_style
 DK1, DK2, LT2, A1, A2, A3 = "102F38", "07574E", "EDF5F2", "087563", "007AA1", "FF6500"
 MUTED, TINT, WARM = "466763", "EDF6F2", "FBF4E7"
 # Set from the active brand at the start of each build (see _use_brand).
-BAR, PAGE, LINE, ON_DEEP, ON_DEEP_SOFT, LABEL = "238E79", "F1F7F5", "CBDDD7", "A9E2CC", "DCFAEE", "ARAMCO COE"
+BAR, PAGE, LINE, ON_DEEP, ON_DEEP_SOFT, LABEL = "238E79", "F1F7F5", "CBDDD7", "A9E2CC", "DCFAEE", "AI USE CASE PORTFOLIO"
 BRAND_LOGO = None
 PARTNER: dict | None = None
 _build_lock = threading.Lock()

@@ -24,16 +24,17 @@ def fresh_branding(client):
     (DATA / "branding.json").unlink(missing_ok=True)
 
 
-def test_cloudera_is_the_default_and_aramco_is_saved(fresh_branding):
+def test_cloudera_is_the_default_and_sample_brand_is_saved(fresh_branding):
     r = fresh_branding.get("/api/branding").json()
     assert r["active_id"] == "cloudera" == r["default_id"]
     ids = [t["id"] for t in r["themes"]]
-    assert ids[:2] == ["cloudera", "aramco"]
+    assert ids[:2] == ["cloudera", "zephyra"]
     cloudera = r["themes"][0]
     assert cloudera["colors"] == {"primary": "#5555F9", "accent": "#FF550D", "neutral": "#120046"}
     assert cloudera["powered_by"] is None
-    aramco = r["themes"][1]
-    assert aramco["colors"]["primary"] == "#087563" and aramco["powered_by"]["name"] == "Cloudera"
+    sample = r["themes"][1]
+    assert sample["colors"]["primary"] == "#087563" and sample["powered_by"]["name"] == "Cloudera"
+    assert "ar" + "amco" not in str(r).lower()
 
 
 def test_create_activate_switch_and_delete(fresh_branding):
@@ -41,14 +42,14 @@ def test_create_activate_switch_and_delete(fresh_branding):
     state = c.post("/api/branding/themes?activate=true", json=THEME).json()
     new = next(t for t in state["themes"] if t["name"] == "Acme Energy")
     assert state["active_id"] == new["id"] and new["colors"]["primary"] == "#0055A5" and not new["builtin"]
-    assert c.put("/api/branding/active", json={"id": "aramco"}).json()["active_id"] == "aramco"
+    assert c.put("/api/branding/active", json={"id": "zephyra"}).json()["active_id"] == "zephyra"
     edited = c.put(f"/api/branding/themes/{new['id']}", json={**THEME, "name": "Acme"}).json()
     assert any(t["name"] == "Acme" for t in edited["themes"])
     c.put("/api/branding/active", json={"id": new["id"]})
     after = c.delete(f"/api/branding/themes/{new['id']}").json()
     assert after["active_id"] == "cloudera"
     assert c.delete("/api/branding/themes/cloudera").status_code == 400
-    assert c.put("/api/branding/themes/aramco", json=THEME).status_code == 400
+    assert c.put("/api/branding/themes/zephyra", json=THEME).status_code == 400
     assert c.put("/api/branding/active", json={"id": "nope"}).status_code == 404
 
 
@@ -64,7 +65,7 @@ def test_only_managers_change_branding(fresh_branding, as_user):
     viewer = as_user("someone", "RO")
     assert viewer.get("/api/branding").status_code == 200
     assert viewer.post("/api/branding/themes", json=THEME).status_code == 403
-    assert viewer.put("/api/branding/active", json={"id": "aramco"}).status_code == 403
+    assert viewer.put("/api/branding/active", json={"id": "zephyra"}).status_code == 403
     assert viewer.post("/api/branding/extract", json={"url": "https://example.com"}).status_code == 403
 
 
@@ -133,9 +134,9 @@ def test_exports_follow_the_active_brand(demo):
         assert "AI USE CASE PORTFOLIO" in text and "ARAMCO" not in text
         assert "AI USE CASE PORTFOLIO" in html and "ARAMCO" not in html and "#120046" in html.upper()
 
-        demo.put("/api/branding/active", json={"id": "aramco"})
+        demo.put("/api/branding/active", json={"id": "zephyra"})
         deck = Presentation(io.BytesIO(demo.get(f"/api/reports/{rep['id']}/export/pptx").content))
         text = " ".join(sh.text_frame.text for sh in deck.slides[0].shapes if sh.has_text_frame)
-        assert "ARAMCO COE" in text and "Powered by" in text
+        assert "DATA & AI COE" in text and "Powered by" in text
     finally:
         (DATA / "branding.json").unlink(missing_ok=True)

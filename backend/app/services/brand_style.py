@@ -14,7 +14,7 @@ STATIC = Path(__file__).resolve().parents[1] / "static"
 KNOWN = {
     "/cloudera.png": ASSETS / "cloudera.png",
     "/brand/cloudera-logo.png": ASSETS / "cloudera-logo.png",
-    "/aramco-logo.webp": ASSETS / "aramco-logo.png",
+    "/brand/zephyra-logo.png": ASSETS / "zephyra-logo.png",
 }
 
 
@@ -83,7 +83,7 @@ def palette(theme: dict[str, Any] | None = None) -> dict[str, str]:
 
 
 def label(theme: dict[str, Any] | None = None) -> str:
-    """Short eyebrow label, e.g. "ARAMCO COE · CORPORATE LAKEHOUSE" or "CLOUDERA"."""
+    """Short eyebrow label, e.g. "DATA & AI COE · CORPORATE LAKEHOUSE" or "CLOUDERA"."""
     theme = theme or active_theme()
     return (theme.get("subtitle") or theme["name"]).upper()
 

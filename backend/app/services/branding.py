@@ -1,7 +1,8 @@
 """Reusable brand themes: storage, built-in themes and colour detection from a company website.
 
 Themes live in ``<TRACKER_DATA_DIR>/branding.json`` so they survive a workspace reset or a demo reload.
-Two built-in themes always exist: Cloudera (the default) and Aramco (the original look of this app).
+Two built-in themes always exist: Cloudera (the default) and Zephyra Energy,
+a fictitious sample company in the app's original teal look.
 """
 
 from __future__ import annotations
@@ -39,15 +40,15 @@ BUILTIN_THEMES: list[dict[str, Any]] = [
         "builtin": True,
     },
     {
-        "id": "aramco",
-        "name": "Aramco",
+        "id": "zephyra",
+        "name": "Zephyra Energy",
         "app_title": "Use Case Command Center",
-        "subtitle": "Aramco COE · Corporate Lakehouse",
-        "logo": "/aramco-logo.webp",
+        "subtitle": "Data & AI COE · Corporate Lakehouse",
+        "logo": "/brand/zephyra-logo.png",
         "logo_dark": None,
         "powered_by": {"name": "Cloudera", "logo": "/cloudera.png"},
         "colors": {"primary": "#087563", "accent": "#FF5500", "neutral": "#06453F"},
-        "website": "https://www.aramco.com",
+        "website": None,
         "builtin": True,
     },
 ]
