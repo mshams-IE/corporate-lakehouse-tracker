@@ -2,7 +2,7 @@ import {ActionIcon, AppShell, Badge, Burger, Group, Image, ScrollArea, Text, Too
 import {useQuery} from '@tanstack/react-query';
 import {useDisclosure} from '@mantine/hooks';
 import {Spotlight, spotlight, type SpotlightActionData} from '@mantine/spotlight';
-import {IconBulb, IconFileAnalytics, IconLayoutKanban, IconPresentation, IconSearch, IconSettings, IconSunHigh, IconUsers} from '@tabler/icons-react';
+import {IconBulb, IconFileAnalytics, IconLayoutKanban, IconPresentation, IconSearch, IconSettings, IconStack2, IconSunHigh, IconUsers} from '@tabler/icons-react';
 import {Link, Route, Routes, useLocation, useNavigate} from 'react-router-dom';
 import {get} from './api';
 import {PersonAvatar} from './components/Revamp';
@@ -16,6 +16,7 @@ import {InsightsPage} from './pages/InsightsPage';
 import {PortfolioPage} from './pages/PortfolioPage';
 import {ReportsPage} from './pages/ReportsPage';
 import {SettingsPage} from './pages/SettingsPage';
+import {PlatformPage} from './pages/PlatformPage';
 import {SteercoPage} from './pages/SteercoPage';
 import {TeamPage} from './pages/TeamPage';
 import {TodayPage} from './pages/TodayPage';
@@ -27,6 +28,7 @@ const sections = [
     items: [
       {to: '/', label: 'Today', icon: IconSunHigh},
       {to: '/portfolio', label: 'Portfolio', icon: IconLayoutKanban},
+      {to: '/platform', label: 'Platform', icon: IconStack2},
       {to: '/insights', label: 'Insights', icon: IconBulb},
     ],
   },
@@ -63,6 +65,7 @@ export function App() {
   const badges: Record<string, {text: string; tone: 'alert' | 'count' | 'new'} | undefined> = {
     '/': urgent ? {text: String(urgent), tone: 'alert'} : undefined,
     '/portfolio': activeCount ? {text: String(activeCount), tone: 'count'} : undefined,
+    '/platform': {text: 'New', tone: 'new'},
     '/steerco': {text: 'New', tone: 'new'},
   };
   return (
@@ -167,6 +170,7 @@ export function App() {
             <Route path="/portfolio" element={<PortfolioPage />} />
             <Route path="/use-cases/:id" element={<UseCasePage />} />
             <Route path="/team" element={<TeamPage />} />
+            <Route path="/platform" element={<PlatformPage />} />
             <Route path="/insights" element={<InsightsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/steerco" element={<SteercoPage />} />

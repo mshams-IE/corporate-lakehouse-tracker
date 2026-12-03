@@ -2,13 +2,14 @@ import {Alert, Anchor, Badge, Box, Button, Checkbox, Group, Menu, Modal, NumberI
 import {IconArrowRight, IconCheck, IconChevronDown, IconPencil, IconFileText, IconPlayerPause, IconPlayerPlay, IconSend, IconTrash, IconX} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
-import {Link, useNavigate, useParams} from 'react-router-dom';
+import {Link, useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import {del, get, patch, post} from '../api';
 import {useGateFlow} from '../components/GateDialog';
 import {EmptyState, ErrorBox, HealthBadge, Loading, ModeTag, PersonSelect, PriorityBadge, StateBadge} from '../components/ui';
 import {ago, describeValue, fmtDate, fmtDateTime, pct, shortWeek} from '../lib/format';
 import {useAction, useCan, usePortfolio} from '../lib/hooks';
 import {HealthChip, PersonAvatar, Ring} from '../components/Revamp';
+import {CasePath} from '../components/CasePath';
 import type {ActionItem, ChecklistItem, Dependency, EffortEntry, Health, Person, UseCaseDetail} from '../types';
 
 const ArchitectureEditor = lazy(() => import('../components/ArchitectureEditor'));
@@ -42,8 +43,10 @@ export function UseCasePage() {
   const [stateModal, setStateModal] = useState<'On hold' | 'Rejected' | null>(null);
   const [stateReason, setStateReason] = useState('');
   const [update, setUpdate] = useState<{message: string; mode: string} | null>(null);
-  const [tab, setTab] = useState<string>('summary');
-  useEffect(() => setTab('summary'), [id]);
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<string>(searchParams.get('tab') ?? 'summary');
+  const tabParam = searchParams.get('tab');
+  useEffect(() => setTab(tabParam ?? 'summary'), [id, tabParam]);
   const people = portfolio.data?.people ?? [];
 
   const setState = useAction((p: {state: string; reason?: string}) => post(`/api/use-cases/${id}/state`, p), {ok: 'State updated', onDone: () => setStateModal(null)});
@@ -210,6 +213,7 @@ export function UseCasePage() {
           <EffortPanel data={data} people={people} editable={editable} />
         </Tabs.Panel>
         <Tabs.Panel value="architecture" pt="md">
+          <CasePath caseId={id} />
           <Suspense fallback={<Loading />}>
             <ArchitectureEditor caseId={id} caseName={uc.name} editable={editable} canApprove={can.manager} />
           </Suspense>

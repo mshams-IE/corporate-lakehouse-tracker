@@ -149,3 +149,14 @@ test('Monjez shows only the answer, and New chat clears the conversation', async
   await expect(page.locator('.monjez-msg')).toHaveCount(0);
   await expect(page.getByText('Ask me about your portfolio')).toBeVisible();
 });
+
+test('Platform page counts use cases per block and traces one path', async ({page}) => {
+  await page.goto('/platform');
+  await expect(page.getByRole('heading', {name: 'Corporate Data Lakehouse'})).toBeVisible();
+  await page.getByRole('button', {name: /^Search MCP/}).click();
+  await expect(page.getByRole('link', {name: /Semantic search & MCP/})).toBeVisible();
+  await page.goto('/use-cases/uc1?tab=architecture');
+  await expect(page.getByText('Where it sits in the lakehouse')).toBeVisible();
+  await page.getByRole('link', {name: 'Open Platform view'}).click();
+  await expect(page.getByText(/Showing the path of/)).toContainText('CRM document pipeline');
+});

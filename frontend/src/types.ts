@@ -488,3 +488,29 @@ export interface FillPreview {
   repeat: FillRepeat[];
   sources: string[];
 }
+
+export interface PlatformBlock {
+  id: string;
+  label: string;
+  note: string;
+  cases: string[];
+  components: {name: string; cases: string[]}[];
+}
+
+export interface PlatformLayer {
+  id: string;
+  label: string;
+  note: string;
+  blocks: PlatformBlock[];
+}
+
+export type CapabilityStatus = 'In place' | 'Add' | 'Upcoming';
+
+export interface PlatformData {
+  layers: PlatformLayer[];
+  governance: PlatformBlock;
+  cases: {id: string; name: string; stage: string; state: string; health: string; architecture_status: string | null; blocks: string[]}[];
+  mapped: number;
+  capabilities: {name: string; status: CapabilityStatus}[];
+  more_sources: number;
+}
