@@ -10,10 +10,11 @@ import type {PlatformBlock, PlatformData, PortfolioRow} from '../types';
 export const LAKEHOUSE_SRC = '/lakehouse/data-lakehouse.html';
 
 const STYLE = `
-.ucb{position:absolute;top:-17px;right:-15px;min-width:38px;height:38px;padding:0 10px;border-radius:19px;display:grid;place-items:center;
+.ucb{position:absolute;top:-17px;right:-24px;margin:0;min-width:38px;height:38px;padding:0 10px;border-radius:19px;display:grid;place-items:center;
   background:#087563;color:#fff;font:800 21px/1 var(--head,system-ui);box-shadow:0 4px 12px rgba(8,117,99,.35),0 0 0 3px #fff;z-index:9;pointer-events:none;
   animation:ucb-pop .35s cubic-bezier(.3,1.6,.5,1) both}
-.gov2>.ucb{top:50%;right:16px;margin-top:-19px;background:#fff;color:#087563;box-shadow:none}
+.gov2>.ucb,.j52b>.ucb{position:static;flex:none;margin-left:12px;box-shadow:none}
+.gov2>.ucb{background:#fff;color:#087563}
 .ucb.zero{background:#9FB2C6;box-shadow:0 0 0 3px #fff}
 @keyframes ucb-pop{from{transform:scale(0)}to{transform:scale(1)}}
 .ucb-hit{cursor:pointer}
@@ -164,7 +165,7 @@ export function LakehouseFrame({data, rows, mode, focus, selected, onSelect, tit
         if (focusCase && (lit.has(b.id) || !el.closest('.b-cap'))) el.classList.add(lit.has(b.id) ? 'ucb-on' : 'ucb-off');
         if (selected === b.id) el.classList.add('ucb-sel');
         if (i === 0 && mode === 'platform' && !focusCase) {
-          const badge = doc.createElement('span');
+          const badge = doc.createElement('mark');
           badge.className = b.cases.length ? 'ucb' : 'ucb zero';
           badge.textContent = String(b.cases.length);
           if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
