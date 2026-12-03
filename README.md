@@ -40,9 +40,10 @@ This repo **is** the AMP: `.project-metadata.yaml` at the root tells Cloudera AI
    - **`TRACKER_MANAGERS`** (required): your Workbench username, and any other managers, comma-separated.
    - **`CAII_BASE_URL`** / **`CAII_MODEL`**: optional; AI features fall back to workspace rules without them.
    - **`TRACKER_DATA_DIR`**: optional; default `data`.
+   - **`APP_SUBDOMAIN`**: optional; the app's web address, default `usecases`. Subdomains are unique across the workspace, so give each deployment its own (for example `usecases-acme`). If you keep the default and it is already taken, a short suffix from the project id is added and the job log shows the address.
 3. Click **Launch Project**. The AMP runs automatically, in order:
    - **Bootstrap Command Center** (`cml/bootstrap_amp.py`): `pip install`, verify `backend/app/static`, Alembic migrate, seed lifecycle.
-   - **Use Case Command Center** application (`cml/start_app.py` on `CDSW_APP_PORT`, subdomain `usecases`).
+   - **Deploy Command Center web app** (`cml/deploy_app.py`): creates the **Use Case Command Center** application (`cml/start_app.py` on `CDSW_APP_PORT`) on the `APP_SUBDOMAIN` subdomain, or restarts it if it already exists.
 4. When import finishes, open the **Use Case Command Center** application from the project **Applications** tab.
 5. In the app: **Settings → Data** → **Load demo data** (empty workspace) or import legacy data.
 6. Optional: in a project session, `DIGEST_RECIPIENTS=a@x.com python cml/configure_jobs.py` to create or update scheduled digest jobs.

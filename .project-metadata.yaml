@@ -4,6 +4,7 @@ description: |
   Tracks intake through live delivery, proactive alerts, Copilot, Excel import, and weekly SteerCo reporting.
   On Launch Project, this AMP installs dependencies, migrates the database, and starts the web app automatically.
   In the configure step, set TRACKER_MANAGERS to your Workbench username (comma-separated managers). Optional: CAII_BASE_URL and CAII_MODEL for AI features.
+  APP_SUBDOMAIN sets the web address of the app (default "usecases"). Subdomains are unique across the workspace, so give each deployment its own; if you leave the default and it is taken, a short suffix is added automatically.
 author: Aramco COE
 specification_version: 1.0
 prototype_version: 2.2.0
@@ -20,6 +21,9 @@ environment_variables:
     default: ""
     required: true
     description: Comma-separated Workbench usernames who are Managers (include yourself)
+  APP_SUBDOMAIN:
+    default: "usecases"
+    description: Web address of the app (lowercase letters, digits, hyphens). Must be unique in the workspace, so use a different one for each deployment, e.g. usecases-acme.
   TRACKER_DATA_DIR:
     default: "data"
     description: Directory for SQLite database and report outbox
@@ -55,17 +59,19 @@ tasks:
     entity_label: bootstrap
     short_summary: Running bootstrap (install and database)…
 
-  - type: start_application
-    name: Use Case Command Center
-    entity_label: use_case_command_center
-    subdomain: usecases
-    script: cml/start_app.py
+  - type: create_job
+    name: Deploy Command Center web app
+    entity_label: deploy_app
+    script: cml/deploy_app.py
     kernel: python3
-    cpu: 2
-    memory: 4
-    static_subdomain: true
-    bypass_authentication: false
-    short_summary: Start the Command Center web application.
+    cpu: 1
+    memory: 2
+    short_summary: Create the web application on the APP_SUBDOMAIN subdomain.
     long_summary: |
-      Opens the React UI and FastAPI backend on CDSW_APP_PORT behind the usecases subdomain.
-      Authentication uses Workbench headers; do not set TRACKER_DEV_MODE in production.
+      Creates the Use Case Command Center application (React UI and FastAPI backend on CDSW_APP_PORT)
+      on the subdomain set in APP_SUBDOMAIN, or restarts it if it already exists. Authentication uses
+      Workbench headers; do not set TRACKER_DEV_MODE in production.
+
+  - type: run_job
+    entity_label: deploy_app
+    short_summary: Starting the Command Center web application…
