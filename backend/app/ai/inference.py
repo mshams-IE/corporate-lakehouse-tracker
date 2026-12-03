@@ -249,7 +249,7 @@ async def complete(messages: list[dict], *, schema: dict | None = None, max_toke
                 except (KeyError, IndexError, TypeError):
                     last = f"Empty completion from model ({_completion_shape_hint(payload)})."
                     continue
-                content = _extract_completion_text(choice)
+                content = strip_reasoning(_extract_completion_text(choice))
                 if content.strip():
                     return content.strip()
                 last = f"Empty completion from model ({_completion_shape_hint(payload)})."
@@ -332,10 +332,26 @@ def _stream_delta_parts(chunk: Any) -> tuple[str, str]:
     return reasoning, answer
 
 
-class _ThinkTagSplitter:
-    """Route text inside <think>...</think> (some models put reasoning in content) to reasoning."""
+# Reasoning tags some models write inside the answer: <think>, <thinking>, <reasoning>, and
+# namespaced forms such as <mm:think>. Matched case-insensitively.
+_THINK_OPEN = re.compile(r"<\s*(?:[\w.-]+:)?(?:think|thinking|reasoning)\s*>", re.I)
+_THINK_CLOSE = re.compile(r"<\s*/\s*(?:[\w.-]+:)?(?:think|thinking|reasoning)\s*>", re.I)
+_THINK_BLOCK = re.compile(_THINK_OPEN.pattern + r".*?(?:" + _THINK_CLOSE.pattern + r"|$)", re.I | re.S)
+_MAX_TAG = 32
 
-    OPEN, CLOSE = "<think>", "</think>"
+
+def strip_reasoning(text: str) -> str:
+    """Remove reasoning blocks (and a stray closing tag) from a finished answer."""
+    text = _THINK_BLOCK.sub("", text)
+    # A reply that opens mid-thought: everything before a lone closing tag is reasoning.
+    m = _THINK_CLOSE.search(text)
+    if m:
+        text = text[m.end():]
+    return text
+
+
+class _ThinkTagSplitter:
+    """Route text inside reasoning tags (some models put reasoning in content) to reasoning."""
 
     def __init__(self) -> None:
         self.inside = False
@@ -346,21 +362,27 @@ class _ThinkTagSplitter:
         buf = self.pending + text
         self.pending = ""
         while buf:
-            tag = self.CLOSE if self.inside else self.OPEN
+            rx = _THINK_CLOSE if self.inside else _THINK_OPEN
             kind = "reasoning" if self.inside else "answer"
-            idx = buf.find(tag)
-            if idx >= 0:
-                if idx:
-                    out.append((kind, buf[:idx]))
-                buf = buf[idx + len(tag):]
+            m = rx.search(buf)
+            stray = None if self.inside else _THINK_CLOSE.search(buf)
+            if stray and (not m or stray.start() < m.start()):
+                # A closing tag with no opening one: the text before it was reasoning.
+                if stray.start():
+                    out.append(("reasoning", buf[: stray.start()]))
+                buf = buf[stray.end():]
+                continue
+            if m:
+                if m.start():
+                    out.append((kind, buf[: m.start()]))
+                buf = buf[m.end():]
                 self.inside = not self.inside
                 continue
-            # Hold back a suffix that could be the start of the tag.
+            # Hold back a trailing "<..." that could still become a tag.
             hold = 0
-            for n in range(min(len(tag) - 1, len(buf)), 0, -1):
-                if tag.startswith(buf[-n:]):
-                    hold = n
-                    break
+            lt = buf.rfind("<")
+            if lt >= 0 and ">" not in buf[lt:] and len(buf) - lt <= _MAX_TAG:
+                hold = len(buf) - lt
             if len(buf) > hold:
                 out.append((kind, buf[: len(buf) - hold]))
             self.pending = buf[len(buf) - hold:] if hold else ""

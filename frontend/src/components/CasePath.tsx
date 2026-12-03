@@ -6,7 +6,7 @@ import {Link} from 'react-router-dom';
 import {get} from '../api';
 import {usePortfolio} from '../lib/hooks';
 import type {PlatformData} from '../types';
-import {LakehouseDiagram} from './Lakehouse';
+import {LakehouseFrame} from './LakehouseFrame';
 
 /** This use case's path through the Corporate Data Lakehouse, lit up from its architecture. */
 export function CasePath({caseId}: {caseId: string}) {
@@ -29,9 +29,7 @@ export function CasePath({caseId}: {caseId: string}) {
           Open Platform view
         </Button>
       </Group>
-      <div className="lh-scroll">
-        <LakehouseDiagram data={platform.data} rows={rows} focus={caseId} compact />
-      </div>
+      <LakehouseFrame data={platform.data} rows={rows} mode="case" focus={caseId} title="This use case in the Corporate Data Lakehouse" />
     </Paper>
   );
 }

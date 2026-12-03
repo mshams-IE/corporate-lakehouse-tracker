@@ -135,7 +135,7 @@ test.describe('read-only user', () => {
 
 test('Monjez shows only the answer, and New chat clears the conversation', async ({page}) => {
   await page.route('**/api/chat/stream', (route) =>
-    route.fulfill({status: 200, contentType: 'application/x-ndjson', body: '{"r": "thinking about uc1"}\n{"a": "Two use cases "}\n{"a": "are **late**."}\n'}),
+    route.fulfill({status: 200, contentType: 'application/x-ndjson', body: '{"r": "thinking about uc1"}\n{"a": "<mm:think>secret plan"}\n{"a": "</mm:think>Two use cases "}\n{"a": "are **late**."}\n'}),
   );
   await page.goto('/');
   await page.getByRole('navigation').getByText('منجز', {exact: true}).click();
@@ -144,7 +144,9 @@ test('Monjez shows only the answer, and New chat clears the conversation', async
   const answer = page.locator('.monjez-msg--ai');
   await expect(answer).toContainText('Two use cases are late.');
   await expect(answer.locator('strong')).toHaveText('late');
-  await expect(answer.getByText('thinking about uc1')).toBeHidden();
+  await expect(answer).not.toContainText('thinking about uc1');
+  await expect(answer).not.toContainText('secret plan');
+  await expect(answer).not.toContainText('Show reasoning');
   await page.getByRole('button', {name: 'New chat'}).click();
   await expect(page.locator('.monjez-msg')).toHaveCount(0);
   await expect(page.getByText('Ask me about your portfolio')).toBeVisible();
@@ -152,11 +154,14 @@ test('Monjez shows only the answer, and New chat clears the conversation', async
 
 test('Platform page counts use cases per block and traces one path', async ({page}) => {
   await page.goto('/platform');
-  await expect(page.getByRole('heading', {name: 'Corporate Data Lakehouse'})).toBeVisible();
-  await page.getByRole('button', {name: /^Search MCP/}).click();
+  const deck = page.frameLocator('iframe.lh-frame');
+  await expect(deck.getByRole('heading', {name: /Corporate Data/})).toBeVisible();
+  await expect(deck.locator('.ucb').first()).toBeVisible();
+  await deck.locator('.mcpi', {hasText: 'Search MCP'}).click();
   await expect(page.getByRole('link', {name: /Semantic search & MCP/})).toBeVisible();
   await page.goto('/use-cases/uc1?tab=architecture');
   await expect(page.getByText('Where it sits in the lakehouse')).toBeVisible();
+  await expect(page.frameLocator('iframe.lh-frame').locator('.ucb-on').first()).toBeVisible();
   await page.getByRole('link', {name: 'Open Platform view'}).click();
   await expect(page.getByText(/Showing the path of/)).toContainText('CRM document pipeline');
 });

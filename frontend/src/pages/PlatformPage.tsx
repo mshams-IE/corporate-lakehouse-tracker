@@ -4,7 +4,7 @@ import {useQuery} from '@tanstack/react-query';
 import {useMemo, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
 import {get, put} from '../api';
-import {CapabilityStrip, CONSUMERS, LakehouseDiagram} from '../components/Lakehouse';
+import {LakehouseFrame} from '../components/LakehouseFrame';
 import {HealthChip} from '../components/Revamp';
 import {ErrorBox, Loading, PageHeader} from '../components/ui';
 import {useAction, useCan, usePortfolio} from '../lib/hooks';
@@ -186,8 +186,8 @@ export function PlatformPage() {
   return (
     <Stack gap="md" className="rv-page">
       <PageHeader
-        title="Corporate Data Lakehouse"
-        subtitle="One governed platform for all data and use cases, opened to AI agents through MCP. Counts come from each use case’s architecture."
+        title="Platform"
+        subtitle="The Corporate Data Lakehouse, live: counts and paths come from each use case’s architecture."
         actions={
           <>
             <Select
@@ -209,22 +209,8 @@ export function PlatformPage() {
         }
       />
 
-      <Paper className="rv-card lh-card" p="lg">
-        <Group justify="space-between" mb={8} wrap="wrap">
-          <Text className="rv-eyebrow">Capabilities</Text>
-          <div className="lh-legend">
-            {STATUSES.map((s) => (
-              <span key={s} data-status={s}>
-                {s}
-              </span>
-            ))}
-          </div>
-        </Group>
-        <CapabilityStrip capabilities={data.capabilities} />
-        <div className="lh-powers" aria-hidden="true">
-          <span>Powers</span>
-        </div>
-        {traced && (
+      <Paper className="rv-card lh-card" p="md">
+        {traced ? (
           <Group className="lh-trace" justify="space-between" wrap="wrap">
             <Text size="sm">
               Showing the path of <b>{traced.name}</b> ({traced.stage}
@@ -239,16 +225,12 @@ export function PlatformPage() {
               </Button>
             </Group>
           </Group>
+        ) : (
+          <Text size="sm" c="dimmed" mb="sm">
+            Each badge counts the use cases that rely on that block. Click a block to see them. Use the arrow keys or the controls at the bottom right to open the program roadmap.
+          </Text>
         )}
-        <div className="lh-scroll">
-          <LakehouseDiagram data={data} rows={rows} focus={trace} selected={selected} onSelect={(b) => setSelected((s) => (s === b.id ? null : b.id))} />
-        </div>
-        <div className="lh-consumers">
-          <Text className="rv-eyebrow">Used every day by</Text>
-          {CONSUMERS.map((c) => (
-            <span key={c}>{c}</span>
-          ))}
-        </div>
+        <LakehouseFrame data={data} rows={rows} mode="platform" focus={trace} selected={selected} onSelect={(b) => setSelected((s) => (s === b.id ? null : b.id))} />
       </Paper>
 
       {block ? <BlockDetail block={block} rows={rows} onClear={() => setSelected(null)} /> : <Coverage data={data} rows={rows} onTrace={setTrace} />}

@@ -214,45 +214,6 @@
   border-bottom-left-radius: 4px;
 }
 
-.monjez-reasoning-live {
-  margin-top: 8px;
-  max-height: 84px;
-  overflow: hidden;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--mantine-color-dimmed);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-style: italic;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%);
-  mask-image: linear-gradient(to bottom, transparent, #000 40%);
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-
-.monjez-reasoning {
-  margin-top: 8px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--cc-border-subtle);
-  font-size: 12px;
-  color: var(--mantine-color-dimmed);
-}
-
-.monjez-reasoning summary {
-  cursor: pointer;
-  font-weight: 600;
-  user-select: none;
-}
-
-.monjez-reasoning > div {
-  margin-top: 6px;
-  max-height: 220px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .monjez-steps {
   list-style: none;
   margin: 0;
