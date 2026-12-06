@@ -26,6 +26,10 @@ class Settings(BaseSettings):
 
     cdsw_app_port: int = 4187
 
+    # Optional live monitoring add-on (app/monitor). Off by default: the app is unchanged while it is off.
+    tracker_live_monitoring: bool = False
+    tracker_live_demo: str = "auto"  # auto: demo pipelines when no cluster sources are set; on; off
+
     @property
     def database_url(self) -> str:
         if self.tracker_db_url:

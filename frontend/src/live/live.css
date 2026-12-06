@@ -1,0 +1,236 @@
+/* Optional live monitoring add-on. Only these classes are new; colours come from the brand and --rv-* variables. */
+
+.lv-chip i {
+  animation: lv-ping 1.8s infinite;
+}
+.lv-chip[data-status='fail'] i {
+  animation-duration: 0.9s;
+}
+@keyframes lv-ping {
+  0% {
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  70% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+
+/* Today: Live now card */
+.lv-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 24px;
+  border-radius: 18px;
+  padding: 20px 22px;
+  color: #fff;
+  background: linear-gradient(120deg, var(--brand-neutral, #120046), color-mix(in srgb, var(--brand-neutral, #120046) 72%, var(--brand-primary, #5555f9)));
+  box-shadow: var(--rv-shadow);
+}
+.lv-now .lv-muted {
+  color: rgba(255, 255, 255, 0.72);
+}
+.lv-ecg {
+  width: 100%;
+  height: 58px;
+  display: block;
+  margin: 8px 0 10px;
+}
+.lv-now-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.lv-now-stats b {
+  display: block;
+  font-size: 24px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.lv-now-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+  padding: 9px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.lv-now-row:hover,
+.lv-now-row:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+.lv-now .lv-chip {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+.lv-now .lv-chip[data-status='ok'] {
+  color: #6fe3b4 !important;
+}
+.lv-now .lv-chip[data-status='warn'] {
+  color: #ffc46b !important;
+}
+.lv-now .lv-chip[data-status='fail'] {
+  color: #ff8a95 !important;
+}
+.lv-now .lv-chip i {
+  background: currentColor !important;
+}
+@media (max-width: 900px) {
+  .lv-now {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lv-now-row .lv-spark {
+    display: none;
+  }
+}
+
+/* Live tab */
+.lv-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.lv-kpi b {
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lv-flowwrap {
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid var(--cc-border-subtle);
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--mantine-color-dimmed) 28%, transparent) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--cc-surface-elevated);
+}
+.lv-flow {
+  position: relative;
+  min-width: 860px;
+}
+.lv-flow svg {
+  display: block;
+  width: 100%;
+}
+.lv-flow text {
+  font-family: inherit;
+}
+.lv-node {
+  cursor: pointer;
+  outline: none;
+}
+.lv-node:focus-visible rect.lv-box {
+  stroke: var(--rv-brand);
+  stroke-width: 2.5;
+}
+.lv-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .lv-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.lv-chart {
+  position: relative;
+  height: 200px;
+}
+.lv-chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lv-chart text {
+  font-size: 11px;
+  fill: var(--mantine-color-dimmed);
+}
+.lv-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--cc-border-subtle);
+  font-size: 13px;
+}
+.lv-ev {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--cc-border-subtle);
+  font-size: 13.5px;
+}
+.lv-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 6px;
+}
+.lv-diag {
+  border-radius: 14px;
+  padding: 14px 16px;
+  border: 1px solid;
+}
+
+/* Platform */
+.lv-mx {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) repeat(var(--cols, 5), minmax(64px, 1fr));
+  gap: 6px;
+  font-size: 13px;
+  min-width: 560px;
+}
+.lv-cell {
+  border-radius: 10px;
+  min-height: 54px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.lv-cell span {
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0.92;
+}
+.lv-cell--empty {
+  background: color-mix(in srgb, var(--mantine-color-dimmed) 9%, transparent);
+}
+.lv-hubs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.lv-hub {
+  border: 1px solid var(--cc-border-subtle);
+  border-radius: 12px;
+  padding: 12px;
+}
+.lv-bar {
+  height: 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--mantine-color-dimmed) 18%, transparent);
+  margin-top: 10px;
+  overflow: hidden;
+}
+.lv-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-chip i {
+    animation: none;
+  }
+}

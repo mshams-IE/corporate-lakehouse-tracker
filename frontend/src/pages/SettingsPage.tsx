@@ -5,6 +5,7 @@ import {useEffect, useState} from 'react';
 import {del, download, get, post, put, upload} from '../api';
 import {useSearchParams} from 'react-router-dom';
 import {BrandSettings} from '../components/BrandSetup';
+import {LiveSwitch} from '../live/LiveSwitch';
 import {EmptyState, ErrorBox, Loading, PageHeader} from '../components/ui';
 import {notifyError, useAction, useAppState, useCan} from '../lib/hooks';
 import type {CustomFieldDef, SavedView, SettingsData, StageConfig} from '../types';
@@ -136,6 +137,7 @@ function General({s}: {s: SettingsData}) {
           </Alert>
         )}
       </Paper>
+      <LiveSwitch />
     </Stack>
   );
 }

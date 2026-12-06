@@ -36,6 +36,21 @@ environment_variables:
   CDP_TOKEN:
     default: ""
     description: Optional; Workbench normally supplies /tmp/jwt instead
+  TRACKER_LIVE_MONITORING:
+    default: "0"
+    description: Optional; 1 adds live pipeline health (Cluster Monitor) to the app. 0 leaves the app unchanged
+  TRACKER_LIVE_DEMO:
+    default: "auto"
+    description: Optional; auto shows demo pipelines until DFM_SOURCES is set, on always, off never
+  DFM_SOURCES:
+    default: ""
+    description: Optional; JSON list of cluster endpoints for live monitoring (NiFi, Kafka, SSB, YARN, CM, Oozie)
+  DFM_USER:
+    default: ""
+    description: Optional; workload user for live monitoring collectors (read-only GET calls)
+  DFM_PASSWORD:
+    default: ""
+    description: Optional; workload password for live monitoring collectors
 
 runtimes:
   - editor: JupyterLab
