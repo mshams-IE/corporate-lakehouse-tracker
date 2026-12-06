@@ -45,6 +45,9 @@ environment_variables:
   DFM_SOURCES:
     default: ""
     description: Optional; JSON list of cluster endpoints for live monitoring (NiFi, Kafka, SSB, YARN, CM, Oozie)
+  DFM_GATEWAY_URL:
+    default: ""
+    description: Optional; one Knox gateway URL for live monitoring (one connection per service). Data Hubs can also be added in the app
   DFM_USER:
     default: ""
     description: Optional; workload user for live monitoring collectors (read-only GET calls)

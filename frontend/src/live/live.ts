@@ -69,10 +69,8 @@ export interface LiveLink {
   pattern: string;
 }
 
-export interface LiveCase {
-  id: string;
-  links: LiveLink[];
-  links_saved: boolean;
+/** What the flow, history, diagnosis and events need: a use case's linked pipelines, or one pipeline. */
+export interface LiveView {
   status: LiveStatus | null;
   assets: LiveAsset[];
   edges: {src: string; dst: string}[];
@@ -83,6 +81,12 @@ export interface LiveCase {
   diagnosis: {status: LiveStatus | null; title: string; lines: string[]};
   link_kinds: Record<string, string>;
   mode: string;
+}
+
+export interface LiveCase extends LiveView {
+  id: string;
+  links: LiveLink[];
+  links_saved: boolean;
 }
 
 const REFRESH = 30_000;

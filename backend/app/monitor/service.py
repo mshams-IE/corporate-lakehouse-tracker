@@ -6,8 +6,9 @@ no calls to the cluster, and the /api/monitor routes answer only {"enabled": fal
 While it's on, everything stays apart from the rest of the app:
 - the engine runs in its own thread and writes only to TRACKER_DATA_DIR/monitor/monitor.db (its own SQLite file);
 - the links between use cases and pipelines live in TRACKER_DATA_DIR/monitor/links.json;
-- the cluster is read with GET calls only, through the sources in DFM_SOURCES / DFM_SOURCES_FILE
-  (same format as Cluster Monitor, see vendor/dataflow_map/portal/sources.py).
+- the cluster is read with GET calls only, through connections a Manager adds on Live cluster -> Data sources
+  (TRACKER_DATA_DIR/monitor/settings.json, 0600; secrets never sent back), plus DFM_SOURCES / DFM_SOURCES_FILE
+  or one gateway in DFM_GATEWAY_URL (same format as Cluster Monitor, see vendor/dataflow_map/portal/sources.py).
 
 With no sources configured (or TRACKER_LIVE_DEMO=on), demo pipelines for the sample use cases are shown.
 """
@@ -20,11 +21,13 @@ import time
 from pathlib import Path
 
 from app.config import get_settings
-from app.monitor import demo_feed
+from app.monitor import connections, demo_feed
+from app.monitor.vendor.dataflow_map.portal import api
 from app.monitor.vendor.dataflow_map.portal import lineage
 from app.monitor.vendor.dataflow_map.portal import sources as srcmod
 from app.monitor.vendor.dataflow_map.portal.engine import SERIES_STEP, Engine
 from app.monitor.vendor.dataflow_map.portal.model import KINDS, RANK, STAGES, TRANSIENT, worst
+from app.monitor.vendor.dataflow_map.portal.settings import Settings, SettingsError
 from app.monitor.vendor.dataflow_map.portal.store import Store
 
 logger = logging.getLogger(__name__)
@@ -45,6 +48,7 @@ LINK_KINDS = {
 }
 MAX_LINKS = 20
 MAX_ASSETS = 80
+MAX_PIPELINE_ASSETS = 150
 STATUS_ORDER = ("fail", "warn", "ok", "idle")
 
 
@@ -101,23 +105,129 @@ class Monitor:
         self.links_path = self.dir / "links.json"
         self.lock = threading.Lock()
         self.store = Store(str(self.dir / "monitor.db"))
+        self.env = env
+        self.settings = Settings(str(self.dir))  # connections saved from the app (settings.json, 0600)
         self.problems: list[str] = []
-        collectors, describe = [], {}
+        self.describe: dict = {}
+        self.env_sources: list[dict] = []
+        self.env_problems: list[str] = []
         try:
-            sources = srcmod.load(env) or []
-            collectors, describe, self.problems = srcmod.build(sources, env, env.get("DFM_CA_FILE") or None)
-        except srcmod.SourceError as e:
-            self.problems = [f"sources: {e}"]
-        self.describe = describe
-        self.engine = Engine(self.store, collectors=collectors, log=logger.info)
-        self.engine.set_collectors(collectors, self.problems)
-        demo = (get_settings().tracker_live_demo or "auto").lower()
-        self.demo = demo == "on" or (demo == "auto" and not collectors)
-        self.store.remove_source("demo")
-        if self.demo:
-            self._demo_step(time.time(), backfill=True)
+            self.env_sources = list(srcmod.load(env) or []) + [srcmod.normalize(s) for s in connections.gateway_sources(env)]
+        except (srcmod.SourceError, SettingsError) as e:
+            self.env_problems = [f"environment: {e}"]
+        self.engine = Engine(self.store, collectors=[], log=logger.info)
+        self.demo = False
+        self._remove_usecase_demo()
+        self.rebuild()
         self.stop = threading.Event()
         self.thread: threading.Thread | None = None
+
+    # ---------------- connections ----------------
+    def rebuild(self) -> None:
+        """(Re)create the collectors from environment + saved connections. Applies at once, no restart."""
+        cols, describe, problems = srcmod.build(self.env_sources + self.settings.sources(), self.env, self.env.get("DFM_CA_FILE") or None)
+        self.describe, self.problems = describe, self.env_problems + problems
+        self.engine.set_collectors(cols, self.problems)
+        mode = (get_settings().tracker_live_demo or "auto").lower()
+        demo = mode == "on" or (mode == "auto" and not cols)
+        if demo and not self.demo:
+            self.demo = True
+            self._demo_step(time.time(), backfill=True)
+        elif not demo and self.demo:
+            self.demo = False
+            self._remove_usecase_demo()
+            lineage.regroup(self.store, time.time(), SERIES_STEP)
+
+    def _remove_usecase_demo(self) -> None:
+        """Take out the sample use cases' pipelines only (Cluster Monitor's own demo data stays)."""
+        with self.store.write_lock:
+            c = self.store.conn()
+            c.execute("DELETE FROM assets WHERE collector=?", (demo_feed.COLLECTOR,))
+            c.execute("DELETE FROM edges WHERE collector=?", (demo_feed.COLLECTOR,))
+            c.execute("DELETE FROM services WHERE id IN (%s)" % ",".join("?" * len(demo_feed.SERVICES)), ["demo:" + s[0] for s in demo_feed.SERVICES])
+            c.commit()
+            self.store._bump()
+
+    def env_names(self) -> set[str]:
+        return {srcmod.collector_name(s) for s in self.env_sources}
+
+    def sources_view(self) -> dict:
+        base = api.sources(self.store, self.engine, self.describe)
+        return {
+            **base,
+            "mode": self.mode(),
+            "usecase_demo": self.demo,
+            "connections": [Settings.public(x) for x in self.settings.sources()],
+            "environment": [{**Settings.public(x, "environment"), "url": x.get("url")} for x in self.env_sources],
+            "problems": self.problems,
+            "services": connections.SERVICE_LABELS,
+        }
+
+    def save_connection(self, raw: dict) -> dict:
+        rec = self.settings.upsert(raw, self.env_names())
+        self.rebuild()
+        return Settings.public(rec)
+
+    def add_hub(self, body: dict) -> list[dict]:
+        saved = [Settings.public(self.settings.upsert(src, self.env_names())) for src in connections.hub_sources(body)]
+        self.rebuild()
+        return saved
+
+    def delete_connection(self, sid: str) -> None:
+        self.settings.delete(sid)
+        self.rebuild()
+
+    def test_connection(self, raw: dict) -> dict:
+        return connections.test_connection(self.settings.resolve(raw), self.env)
+
+    def demo_action(self, action: str, size: str = "small") -> dict:
+        if action == "remove":
+            out = self.engine.remove_demo()
+        else:
+            out = self.engine.load_demo(size)
+        if self.demo:  # keep the sample use cases' pipelines (they share the 'demo' source)
+            self._demo_step(time.time(), backfill=True)
+        return out
+
+    # ---------------- cluster-wide pages (Cluster Monitor's own queries) ----------------
+    def overview(self) -> dict:
+        out = api.overview(self.store, self.engine)
+        out["mode"] = self.mode()
+        return out
+
+    def pipelines(self, args: dict) -> dict:
+        return api.pipelines(self.store, args)
+
+    def jobs(self, args: dict) -> dict:
+        out = api.jobs(self.store, args)
+        for a in out["items"]:
+            a["line"] = metric_line(a)
+        return out
+
+    def events(self, args: dict) -> dict:
+        return api.events(self.store, args)
+
+    def asset(self, aid: str) -> dict | None:
+        a = api.asset_detail(self.store, aid)
+        if a:
+            a["line"] = metric_line(a)
+        return a
+
+    def pipeline_view(self, pid: str, cases: list[dict]) -> dict | None:
+        """One pipeline in the same shape as a use case's Live tab, plus the use cases it feeds."""
+        p = self.store.one("SELECT * FROM pipelines WHERE id=?", (pid,))
+        if not p:
+            return None
+        p["kinds"] = json.loads(p.get("kinds") or "{}")
+        p["services"] = json.loads(p.get("services") or "[]")
+        rows = self.store.q(f"SELECT * FROM assets WHERE pipeline_id=? ORDER BY CASE status WHEN 'fail' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END LIMIT {MAX_PIPELINE_ASSETS}", (pid,))
+        assets = [self._decorate(r) for r in rows]
+        linked = []
+        for c in cases:
+            links, _ = self.links_for(c["id"], c["name"])
+            if links and pid in self._match(links)[1]:
+                linked.append({"id": c["id"], "name": c["name"]})
+        return {**self._view(assets, [pid]), "pipeline": p, "linked_cases": linked, "truncated": p.get("n_assets", 0) > len(assets)}
 
     # ---------------- background loop ----------------
     def _demo_step(self, now: float, backfill: bool = False) -> None:
@@ -216,14 +326,15 @@ class Monitor:
         if rest:
             ph = ",".join("?" * len(rest))
             rows += self.store.q(f"SELECT * FROM assets WHERE id IN ({ph})", rest)
-        assets = []
-        for r in rows:
-            r["metrics"] = json.loads(r.get("metrics") or "{}")
-            r["attrs"] = json.loads(r.get("attrs") or "{}")
-            r["kind_label"] = KINDS.get(r["kind"], (r["kind"],))[0]
-            r["line"] = metric_line(r)
-            assets.append(r)
-        return assets, list(pids)
+        return [self._decorate(r) for r in rows], list(pids)
+
+    @staticmethod
+    def _decorate(r: dict) -> dict:
+        r["metrics"] = json.loads(r.get("metrics") or "{}")
+        r["attrs"] = json.loads(r.get("attrs") or "{}")
+        r["kind_label"] = KINDS.get(r["kind"], (r["kind"],))[0]
+        r["line"] = metric_line(r)
+        return r
 
     def _series(self, pids: list[str], hours: float = 6) -> list[dict]:
         if not pids:
@@ -235,9 +346,7 @@ class Monitor:
             list(pids) + [time.time() - hours * 3600],
         )
 
-    def case_view(self, case_id: str, case_name: str) -> dict:
-        links, saved = self.links_for(case_id, case_name)
-        assets, pids = self._match(links)
+    def _view(self, assets: list[dict], pids: list[str]) -> dict:
         ids = [a["id"] for a in assets]
         edges = []
         events = []
@@ -250,12 +359,8 @@ class Monitor:
                 f"ORDER BY id DESC LIMIT 30",
                 ids + pids,
             )
-        status = worst(a["status"] for a in assets) if assets else None
         return {
-            "id": case_id,
-            "links": links,
-            "links_saved": saved,
-            "status": status,
+            "status": worst(a["status"] for a in assets) if assets else None,
             "assets": assets,
             "edges": edges,
             "stages": list(STAGES),
@@ -266,9 +371,15 @@ class Monitor:
             "mode": self.mode(),
         }
 
+    def case_view(self, case_id: str, case_name: str) -> dict:
+        links, saved = self.links_for(case_id, case_name)
+        assets, pids = self._match(links)
+        return {"id": case_id, "links": links, "links_saved": saved, **self._view(assets, pids)}
+
     def mode(self) -> str:
         live = bool(self.engine.collectors)
-        return "live+demo" if live and self.demo else "live" if live else "demo"
+        demo = self.demo or bool(self.engine.demo)
+        return "live+demo" if live and demo else "live" if live else "demo"
 
     def summary(self, cases: list[dict]) -> dict:
         out = []
@@ -461,5 +572,17 @@ def context_for_copilot(cases: list[dict]) -> dict:
             ],
             "problems": [a["message"] for a in s["alerts"]][:12],
             "data_hubs": [{"name": x["name"], "status": x["status"], "detail": x["detail"]} for x in s["services"]],
+            "cluster": _cluster_brief(m),
         }
+    }
+
+
+def _cluster_brief(m: Monitor) -> dict:
+    """Every pipeline on the cluster (Live cluster page), in a few lines: totals and the ones failing or degraded."""
+    o = api.overview(m.store, m.engine)
+    bad = api.pipelines(m.store, {"status": "fail,warn", "size": 10})["items"]
+    return {
+        "pipelines": o["pipelines"],
+        "needs_attention": [{"name": p["name"], "status": p["status"], "failing_parts": p["n_fail"], "degraded_parts": p["n_warn"]} for p in bad],
+        "recent_events": [e["message"] for e in o["events"][:6]],
     }

@@ -234,3 +234,20 @@
     animation: none;
   }
 }
+
+/* Live cluster pages */
+.lv-pcard {
+  display: block;
+  padding: 12px 14px;
+  border-radius: var(--mantine-radius-md);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.lv-pcard:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--brand-neutral) 12%, transparent);
+}
+.lv-svc {
+  padding: 8px 10px;
+  border: 1px solid var(--cc-border-subtle);
+  border-radius: var(--mantine-radius-sm);
+}
