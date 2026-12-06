@@ -24,6 +24,7 @@ import {SteercoPage} from './pages/SteercoPage';
 import {TeamPage} from './pages/TeamPage';
 import {TodayPage} from './pages/TodayPage';
 import {UseCasePage} from './pages/UseCasePage';
+import {LiveBell} from './live/LiveBell';
 
 const sections = [
   {
@@ -99,6 +100,7 @@ export function App() {
                 </Badge>
               )}
               <PoweredBy theme={brand} />
+              <LiveBell />
               <ColorSchemeToggle />
               <Tooltip label="Search (Ctrl/Cmd + K)">
                 <ActionIcon variant="default" aria-label="Search" onClick={() => spotlight.open()}>

@@ -6,6 +6,7 @@ import {Link, useSearchParams} from 'react-router-dom';
 import {get, put} from '../api';
 import {LakehouseFrame} from '../components/LakehouseFrame';
 import {HealthChip} from '../components/Revamp';
+import {LivePlatform} from '../live/LivePlatform';
 import {ErrorBox, Loading, PageHeader} from '../components/ui';
 import {useAction, useCan, usePortfolio} from '../lib/hooks';
 import type {CapabilityStatus, PlatformBlock, PlatformData, PortfolioRow} from '../types';
@@ -234,6 +235,8 @@ export function PlatformPage() {
       </Paper>
 
       {block ? <BlockDetail block={block} rows={rows} onClear={() => setSelected(null)} /> : <Coverage data={data} rows={rows} onTrace={setTrace} />}
+
+      <LivePlatform />
 
       <Modal opened={editing} onClose={() => setEditing(false)} title="Platform capabilities" size="lg">
         {editing && <CapabilityEditor data={data} onClose={() => setEditing(false)} />}

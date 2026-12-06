@@ -7,6 +7,7 @@ import type {PortfolioRow} from '../types';
 import {useGateFlow} from './GateDialog';
 import {HealthBadge, PriorityBadge} from './ui';
 import {useAction} from '../lib/hooks';
+import {LiveChip} from '../live/LiveBits';
 
 function Card({row, draggable}: {row: PortfolioRow; draggable: boolean}) {
   const {attributes, listeners, setNodeRef, transform, isDragging} = useDraggable({id: row.id, disabled: !draggable});
@@ -19,6 +20,7 @@ function Card({row, draggable}: {row: PortfolioRow; draggable: boolean}) {
       <Group gap={6} mt={4} wrap="wrap">
         <HealthBadge health={row.health} />
         <PriorityBadge priority={row.priority} />
+        <LiveChip caseId={row.id} />
         {row.state !== 'Active' && (
           <Badge size="sm" color="gray" variant="filled">
             {row.state}

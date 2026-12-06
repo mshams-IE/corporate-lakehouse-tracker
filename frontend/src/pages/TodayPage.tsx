@@ -13,6 +13,7 @@ import {ago, fmtDate} from '../lib/format';
 import {useAction, useAppState, useCan, usePortfolio} from '../lib/hooks';
 import {motionDuration, motionStagger, useReducedMotion} from '../lib/motion';
 import type {Alert as AlertT, TodayData} from '../types';
+import {LiveNowCard} from '../live/LiveNowCard';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -213,6 +214,8 @@ export function TodayPage() {
           </Group>
         </div>
       </motion.section>
+
+      <LiveNowCard />
 
       <div className="rv-kpis">
         {[

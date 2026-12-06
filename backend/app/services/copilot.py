@@ -15,6 +15,7 @@ from app.services.metrics import effort_totals
 from app.services.records import CHECKLIST_STATUSES
 from app.services.rule_review import rule_review
 from app.services.views import iso
+from app.monitor import service as live_monitor
 
 MAX_CONTEXT_CASES = 250
 NOTE_FIELDS = {"next_milestone", "health", "target_date", "sponsor", "priority"}
@@ -60,6 +61,8 @@ def context_snapshot(db: Session, question: str = "") -> dict:
             if a.use_case_id in names
         ],
         "effort": effort_totals(db),
+        # Optional live monitoring add-on: adds "live_pipelines" only while it is switched on.
+        **live_monitor.context_for_copilot([{"id": c.id, "name": c.name, "stage": c.stage, "state": c.state} for c in cases]),
     }
 
 

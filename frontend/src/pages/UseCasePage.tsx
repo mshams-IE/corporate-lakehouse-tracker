@@ -10,6 +10,9 @@ import {ago, describeValue, fmtDate, fmtDateTime, pct, shortWeek} from '../lib/f
 import {useAction, useCan, usePortfolio} from '../lib/hooks';
 import {HealthChip, PersonAvatar, Ring} from '../components/Revamp';
 import {CasePath} from '../components/CasePath';
+import {LiveChip} from '../live/LiveBits';
+import {LiveTab} from '../live/LiveTab';
+import {useLiveEnabled} from '../live/live';
 import type {ActionItem, ChecklistItem, Dependency, EffortEntry, Health, Person, UseCaseDetail} from '../types';
 
 const ArchitectureEditor = lazy(() => import('../components/ArchitectureEditor'));
@@ -48,6 +51,7 @@ export function UseCasePage() {
   const tabParam = searchParams.get('tab');
   useEffect(() => setTab(tabParam ?? 'summary'), [id, tabParam]);
   const people = portfolio.data?.people ?? [];
+  const live = useLiveEnabled();
 
   const setState = useAction((p: {state: string; reason?: string}) => post(`/api/use-cases/${id}/state`, p), {ok: 'State updated', onDone: () => setStateModal(null)});
   const acceptHealth = useAction(() => post(`/api/use-cases/${id}/health/accept`), {ok: 'Health updated'});
@@ -85,6 +89,7 @@ export function UseCasePage() {
             <Badge variant="light">{uc.stage}</Badge>
             <HealthBadge health={uc.health} />
             <PriorityBadge priority={uc.priority} />
+            <LiveChip caseId={uc.id} />
             {uc.state !== 'Active' && uc.state_reason && (
               <Text size="sm" c="dimmed">
                 {uc.state}: {uc.state_reason}
@@ -196,6 +201,7 @@ export function UseCasePage() {
           <Tabs.Tab value="effort">Effort</Tabs.Tab>
           <Tabs.Tab value="architecture">Architecture</Tabs.Tab>
           <Tabs.Tab value="activity">Activity</Tabs.Tab>
+          {live && <Tabs.Tab value="live">Live</Tabs.Tab>}
         </Tabs.List>
         <Tabs.Panel value="summary" pt="md">
           <Summary data={data} people={people} slaPct={slaPct} over={over} onTab={setTab} />
@@ -221,6 +227,11 @@ export function UseCasePage() {
         <Tabs.Panel value="activity" pt="md">
           <ActivityPanel data={data} />
         </Tabs.Panel>
+        {live && (
+          <Tabs.Panel value="live" pt="md">
+            <LiveTab caseId={id} caseName={uc.name} />
+          </Tabs.Panel>
+        )}
       </Tabs>
 
       {dialog}

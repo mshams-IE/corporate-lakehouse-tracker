@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from app.ai.inference import InferenceError
 from app.bootstrap import init_db
+from app.monitor import service as live_monitor
 from app.routers import api_router
 from app.scheduler import start_scheduler, stop_scheduler
 
@@ -16,7 +17,9 @@ STATIC = (Path(__file__).parent / "static").resolve()
 async def lifespan(_app: FastAPI):
     init_db()
     start_scheduler()
+    live_monitor.start()  # does nothing unless TRACKER_LIVE_MONITORING is on
     yield
+    live_monitor.stop()
     stop_scheduler()
 
 
