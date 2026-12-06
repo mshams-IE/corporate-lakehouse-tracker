@@ -48,8 +48,44 @@ MAX_ASSETS = 80
 STATUS_ORDER = ("fail", "warn", "ok", "idle")
 
 
+SWITCH_FILE = "live_monitoring.json"
+
+
+def _switch_path() -> Path:
+    return Path(get_settings().tracker_data_dir) / SWITCH_FILE
+
+
+def saved_switch() -> bool | None:
+    """The on/off a Manager saved in Settings, or None when nobody has (then the env var decides)."""
+    try:
+        value = json.loads(_switch_path().read_text(encoding="utf-8")).get("enabled")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, bool) else None
+
+
 def enabled() -> bool:
-    return bool(get_settings().tracker_live_monitoring)
+    saved = saved_switch()
+    return bool(get_settings().tracker_live_monitoring) if saved is None else saved
+
+
+def switch_info() -> dict:
+    saved = saved_switch()
+    return {"enabled": enabled(), "source": "env" if saved is None else "settings", "env_default": bool(get_settings().tracker_live_monitoring)}
+
+
+def set_switch(on: bool) -> dict:
+    """Save the Settings switch and start or stop the monitor now, without a restart."""
+    path = _switch_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"enabled": bool(on)}), encoding="utf-8")
+    os.replace(tmp, path)
+    if on:
+        start()
+    else:
+        stop()
+    return switch_info()
 
 
 def _glob(pattern: str) -> str:

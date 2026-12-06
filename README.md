@@ -94,7 +94,8 @@ After UI changes: `npm run build --prefix frontend` and commit `backend/app/stat
 
 The app can show live health of the Cloudera pipelines behind each use case, using the Cluster Monitor engine (vendored from `dataflow-map` under `backend/app/monitor/vendor/`, see `VENDORED.md`). With the switch off, the app is unchanged: no new routes answer, no thread starts and no screens change.
 
-- **`TRACKER_LIVE_MONITORING`**: `1` to switch it on. Adds a Live now card on Today, live chips on Portfolio cards and the use case header, a Live tab on each use case (animated flow, 6 h replay, diagnosis, link pipelines), a live health matrix and Data Hubs on Platform, a header bell for live alerts, and live health answers in Monjez.
+- **Settings → General → Live monitoring**: a Manager switches it on or off for everyone, with no restart. Once used, this switch wins over the environment variable.
+- **`TRACKER_LIVE_MONITORING`**: `1` to switch it on by default (used until a Manager sets the switch in Settings). Adds a Live now card on Today, live chips on Portfolio cards and the use case header, a Live tab on each use case (animated flow, 6 h replay, diagnosis, link pipelines), a live health matrix and Data Hubs on Platform, a header bell for live alerts, and live health answers in Monjez.
 - **`TRACKER_LIVE_DEMO`**: `auto` (default) shows demo pipelines for the sample use cases until a cluster is connected; `on` always adds them; `off` never does.
 - **`DFM_SOURCES`** or **`DFM_SOURCES_FILE`**: the cluster endpoints to collect from (NiFi, Kafka, SSB/Flink, YARN, Impala via CM, Oozie, CM), in Cluster Monitor's format. Credentials come from **`DFM_USER`** / **`DFM_PASSWORD`** or **`DFM_TOKEN`**, and **`DFM_CA_FILE`** for a private CA. Collectors only issue GET requests.
 

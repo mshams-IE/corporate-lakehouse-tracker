@@ -34,7 +34,7 @@ def test_off_by_default_changes_nothing(demo):
     from app.services.copilot import context_snapshot
 
     assert get_settings().tracker_live_monitoring is False
-    assert demo.get("/api/monitor/status").json() == {"enabled": False, "mode": None}
+    assert demo.get("/api/monitor/status").json() == {"enabled": False, "mode": None, "source": "env", "env_default": False}
     for path in ("/api/monitor/summary", "/api/monitor/search?q=x", f"/api/monitor/use-cases/{_case_id(demo, 'CRM document pipeline')}"):
         assert demo.get(path).status_code == 404
     assert demo.put(f"/api/monitor/use-cases/{_case_id(demo, 'CRM document pipeline')}/links", json={"links": []}).status_code == 404
@@ -91,3 +91,31 @@ def test_monjez_sees_live_health_only_when_on(live):
     names = {c["name"] for c in ctx["live_pipelines"]["use_cases"]}
     assert "CRM document pipeline" in names
     assert any("403" in p for p in ctx["live_pipelines"]["problems"])
+
+
+def test_managers_can_switch_it_on_and_off_without_a_restart(db_reset, tmp_path, monkeypatch, as_user):
+    from app.config import get_settings
+    from app.monitor import service as mon
+
+    mon.stop()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "tracker_data_dir", tmp_path)
+    monkeypatch.setattr(settings, "tracker_live_demo", "on")
+    monkeypatch.delenv("DFM_SOURCES", raising=False)
+    try:
+        with make_client() as c:
+            assert c.post("/api/settings/demo").status_code == 200
+            assert as_user("someone", "RW").put("/api/monitor/switch", json={"enabled": True}).status_code == 403
+            assert c.get("/api/monitor/summary").status_code == 404
+            on = c.put("/api/monitor/switch", json={"enabled": True}).json()
+            assert on["enabled"] is True and on["source"] == "settings" and on["mode"] == "demo"
+            assert mon.get_monitor().thread is not None  # running now, no restart
+            assert c.get("/api/monitor/summary").json()["totals"]["cases"] == 4
+            off = c.put("/api/monitor/switch", json={"enabled": False}).json()
+            assert off == {"enabled": False, "source": "settings", "env_default": False, "mode": None}
+            assert c.get("/api/monitor/summary").status_code == 404
+            # The saved switch wins over the environment variable.
+            monkeypatch.setattr(settings, "tracker_live_monitoring", True)
+            assert c.get("/api/monitor/status").json()["enabled"] is False
+    finally:
+        mon.stop()

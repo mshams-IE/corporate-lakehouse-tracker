@@ -1,14 +1,14 @@
 """Live monitoring add-on (optional): /api/monitor/*. Every route is read-only except saving links.
 
-While TRACKER_LIVE_MONITORING is off, /api/monitor/status answers {"enabled": false} and every other
-route answers 404, so the app behaves exactly as it does without this add-on.
+While it is off (TRACKER_LIVE_MONITORING, or a Manager's switch in Settings, which wins), /api/monitor/status
+answers {"enabled": false} and every other route answers 404, so the app behaves exactly as without this add-on.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser, contributor
+from app.auth import CurrentUser, contributor, manager
 from app.database import get_db
 from app.models import UseCase
 from app.monitor import service as mon
@@ -31,7 +31,21 @@ def _cases(db: Session) -> list[dict]:
 @router.get("/status")
 def status():
     m = mon.get_monitor()
-    return {"enabled": m is not None, "mode": m.mode() if m else None}
+    return {**mon.switch_info(), "enabled": m is not None, "mode": m.mode() if m else None}
+
+
+class SwitchIn(BaseModel):
+    enabled: bool
+
+
+@router.put("/switch")
+def set_switch(body: SwitchIn, user: CurrentUser = Depends(manager), db: Session = Depends(get_db)):
+    before = mon.enabled()
+    info = mon.set_switch(body.enabled)
+    log_change(db, user.username, f"Switched live monitoring {'on' if body.enabled else 'off'}", [{"path": "monitor/enabled", "before": before, "after": body.enabled}])
+    db.commit()
+    m = mon.get_monitor()
+    return {**info, "mode": m.mode() if m else None}
 
 
 @router.get("/summary")

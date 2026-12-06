@@ -1,6 +1,6 @@
 /**
  * Optional live monitoring add-on. Every piece of it renders nothing unless the server reports it as
- * switched on (TRACKER_LIVE_MONITORING), so the app is unchanged while it is off.
+ * switched on (Settings → General, or TRACKER_LIVE_MONITORING), so the app is unchanged while it is off.
  */
 import {useQuery} from '@tanstack/react-query';
 import {get} from '../api';
@@ -88,14 +88,24 @@ export interface LiveCase {
 const REFRESH = 30_000;
 
 /** True only when the server has live monitoring switched on. */
-export function useLiveEnabled(): boolean {
-  const q = useQuery({
+export interface LiveSwitchState {
+  enabled: boolean;
+  mode: 'demo' | 'live' | 'live+demo' | null;
+  source: 'env' | 'settings';
+  env_default: boolean;
+}
+
+export function useLiveStatus() {
+  return useQuery({
     queryKey: ['live-status'],
-    queryFn: () => get<{enabled: boolean}>('/api/monitor/status'),
-    staleTime: 5 * 60_000,
+    queryFn: () => get<LiveSwitchState>('/api/monitor/status'),
+    staleTime: 60_000,
     retry: false,
   });
-  return !!q.data?.enabled;
+}
+
+export function useLiveEnabled(): boolean {
+  return !!useLiveStatus().data?.enabled;
 }
 
 export function useLiveSummary() {
