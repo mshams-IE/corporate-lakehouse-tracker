@@ -3,8 +3,10 @@
 Copied from `github.com/mshams-IE/dataflow-map` at commit `588aa25` (`backend/connectors.py` and
 `backend/portal/`), for the optional live monitoring add-on (`app/monitor`). Standard library only.
 
-Left out: `portal/api.py`, `portal/settings.py` and `portal/workspaces.py`. The use cases app has its own
-API and settings for this.
+`portal/api.py` (the Live cluster pages' queries) and `portal/settings.py` (connections saved from the app,
+0600) are used unchanged. Left out: `portal/workspaces.py` (the use cases app has one shared workspace,
+managed by Managers) and the HTTP server; `app/monitor/connections.py` adapts its `hub_sources` and
+`test_connection`.
 
 Local changes, which keep the files importable as a package:
 

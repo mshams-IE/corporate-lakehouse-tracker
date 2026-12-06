@@ -2,7 +2,7 @@ import {ActionIcon, AppShell, Badge, Burger, Group, ScrollArea, Text, Tooltip, U
 import {useQuery} from '@tanstack/react-query';
 import {useDisclosure} from '@mantine/hooks';
 import {Spotlight, spotlight, type SpotlightActionData} from '@mantine/spotlight';
-import {IconBulb, IconFileAnalytics, IconLayoutKanban, IconPresentation, IconSearch, IconSettings, IconStack2, IconSunHigh, IconUsers} from '@tabler/icons-react';
+import {IconActivityHeartbeat, IconBulb, IconFileAnalytics, IconLayoutKanban, IconPresentation, IconSearch, IconSettings, IconStack2, IconSunHigh, IconUsers} from '@tabler/icons-react';
 import {Link, Route, Routes, useLocation, useNavigate} from 'react-router-dom';
 import {get} from './api';
 import {PersonAvatar} from './components/Revamp';
@@ -12,7 +12,7 @@ import {useBrand} from './lib/brand';
 import type {TodayData} from './types';
 import {ColorSchemeToggle} from './components/ColorSchemeToggle';
 import {CopilotDrawer} from './components/CopilotDrawer';
-import {ErrorBox} from './components/ui';
+import {ErrorBox, Loading} from './components/ui';
 import {useCopilot} from './lib/copilot';
 import {useAppState, usePortfolio} from './lib/hooks';
 import {InsightsPage} from './pages/InsightsPage';
@@ -25,6 +25,8 @@ import {TeamPage} from './pages/TeamPage';
 import {TodayPage} from './pages/TodayPage';
 import {UseCasePage} from './pages/UseCasePage';
 import {LiveBell} from './live/LiveBell';
+import {LiveClusterPage, LivePipelinePage} from './live/LiveCluster';
+import {useLiveStatus} from './live/live';
 
 const sections = [
   {
@@ -46,6 +48,9 @@ const sections = [
   },
 ];
 const nav = [...sections.flatMap((s) => s.items), {to: '/settings', label: 'Settings', icon: IconSettings}];
+// Live monitoring add-on: one extra item at the end of Overview, only while it is switched on.
+const liveItem = {to: '/live', label: 'Live cluster', icon: IconActivityHeartbeat};
+const liveSections = sections.map((s, i) => (i === 0 ? {...s, items: [...s.items, liveItem]} : s));
 
 export function App() {
   const [opened, {toggle, close}] = useDisclosure();
@@ -55,9 +60,14 @@ export function App() {
   const state = useAppState();
   const portfolio = usePortfolio();
   const {theme: brand, previewing} = useBrand();
+  const liveStatus = useLiveStatus();
+  const live = !!liveStatus.data?.enabled;
+  const liveWaiting = liveStatus.isLoading;
+  const shownSections = live ? liveSections : sections;
 
   const actions: SpotlightActionData[] = [
     ...nav.map((n) => ({id: `nav-${n.to}`, label: `Go to ${n.label}`, onClick: () => navigate(n.to)})),
+    ...(live ? [{id: 'nav-/live', label: 'Go to Live cluster', onClick: () => navigate('/live')}] : []),
     {id: 'monjez', label: 'Ask منجز Monjez', description: 'Questions, changes and meeting notes', onClick: () => copilot.open('ask')},
     {id: 'notes', label: 'Update from meeting notes', onClick: () => copilot.open('notes')},
     ...(portfolio.data?.rows ?? []).map((r) => ({id: `uc-${r.id}`, label: r.name, description: `${r.stage} · ${r.health}`, onClick: () => navigate(`/use-cases/${r.id}`)})),
@@ -126,7 +136,7 @@ export function App() {
         </AppShell.Header>
         <AppShell.Navbar className="rv-nav" aria-label="Main">
           <ScrollArea className="rv-nav-scroll" type="never">
-            {sections.map((section) => (
+            {shownSections.map((section) => (
               <div key={section.label} className="rv-nav-section">
                 <Text className="rv-nav-label">{section.label}</Text>
                 {section.items.map((item) => {
@@ -185,6 +195,8 @@ export function App() {
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/steerco" element={<SteercoPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            {(live || liveWaiting) && <Route path="/live" element={live ? <LiveClusterPage /> : <Loading />} />}
+            {(live || liveWaiting) && <Route path="/live/pipeline" element={live ? <LivePipelinePage /> : <Loading />} />}
             <Route path="*" element={<ErrorBox error={new Error('Page not found')} title="Not found" />} />
           </Routes>
         </AppShell.Main>

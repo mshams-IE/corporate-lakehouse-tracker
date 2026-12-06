@@ -1,13 +1,13 @@
 import {ActionIcon, Button, Group, Modal, Paper, Select, Stack, Text, TextInput, Title, UnstyledButton} from '@mantine/core';
 import {IconMessageCircle, IconPlayerPause, IconPlayerPlay, IconPlus, IconTrash} from '@tabler/icons-react';
 import {useQuery} from '@tanstack/react-query';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {get, put} from '../api';
 import {ErrorBox, Loading} from '../components/ui';
 import {useCopilot} from '../lib/copilot';
 import {useAction, useCan} from '../lib/hooks';
 import {StatusChip} from './LiveBits';
-import {agoSec, fmtNum, STATUS_LABEL, STATUS_VAR, useLiveCase, type LiveAsset, type LiveCase, type LiveLink, type LiveStatus} from './live';
+import {agoSec, fmtNum, STATUS_LABEL, STATUS_VAR, useLiveCase, type LiveAsset, type LiveCase, type LiveLink, type LiveStatus, type LiveView} from './live';
 
 const LETTER: Record<string, string> = {nifi_flow: 'N', kafka_topic: 'K', ssb_job: 'F', flink_job: 'F', spark_app: 'S', yarn_app: 'Y', oozie_workflow: 'O', airflow_dag: 'A', table: 'T', impala_query: 'I', hive_query: 'H'};
 const STAGE_LABEL: Record<string, string> = {orchestrate: 'Orchestrate', ingest: 'Ingest', stream: 'Stream', process: 'Process', store: 'Store', serve: 'Serve'};
@@ -33,7 +33,7 @@ function edgeStatus(a: LiveAsset | undefined, b: LiveAsset | undefined): LiveSta
 }
 
 /** The use case's pipeline as a flow: one column per stage, data moving along the links. */
-function Flow({data, selected, onSelect}: {data: LiveCase; selected: string | null; onSelect: (id: string) => void}) {
+export function Flow({data, selected, onSelect}: {data: Pick<LiveView, 'assets' | 'edges' | 'stages'>; selected: string | null; onSelect: (id: string) => void}) {
   const [wrap, width] = useWidth<HTMLDivElement>();
   const svgRef = useRef<SVGSVGElement>(null);
   const W = Math.max(860, width);
@@ -170,7 +170,7 @@ function Flow({data, selected, onSelect}: {data: LiveCase; selected: string | nu
 }
 
 /** Throughput and lag over the last hours, with a replay cursor. */
-function History({series}: {series: LiveCase['series']}) {
+export function History({series}: {series: LiveView['series']}) {
   const [wrap, W] = useWidth<HTMLDivElement>();
   const [idx, setIdx] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -256,7 +256,7 @@ function History({series}: {series: LiveCase['series']}) {
   );
 }
 
-function Detail({a}: {a: LiveAsset}) {
+export function Detail({a, actions}: {a: LiveAsset; actions?: ReactNode}) {
   const metrics = Object.entries(a.metrics).filter(([, v]) => v !== null && v !== '' && typeof v !== 'object').slice(0, 6);
   const err = a.attrs.error;
   return (
@@ -308,6 +308,7 @@ function Detail({a}: {a: LiveAsset}) {
           </Text>
         </div>
       </div>
+      {actions && <Group gap="xs" mt="sm">{actions}</Group>}
     </Paper>
   );
 }
@@ -361,40 +362,17 @@ function LinksDialog({caseId, data, onClose}: {caseId: string; data: LiveCase; o
 }
 
 /** The Live tab added after Activity on a use case page. */
-export function LiveTab({caseId, caseName}: {caseId: string; caseName: string}) {
-  const {data, error, isLoading} = useLiveCase(caseId, true);
-  const can = useCan();
-  const copilot = useCopilot();
+/** Diagnosis, KPIs, the animated flow, history with replay, events and the selected part: shared by a use case's Live tab and a pipeline page. */
+export function LiveBody({data, side, onAsset}: {data: LiveView; side?: ReactNode; onAsset?: (a: LiveAsset) => ReactNode}) {
   const [sel, setSel] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
   const selected = useMemo(() => {
-    if (!data?.assets.length) return null;
+    if (!data.assets.length) return null;
     return data.assets.find((a) => a.id === sel) ?? [...data.assets].sort((a, b) => ({fail: 0, warn: 1, ok: 2, idle: 3})[a.status] - ({fail: 0, warn: 1, ok: 2, idle: 3})[b.status])[0];
   }, [data, sel]);
-  if (isLoading) return <Loading label="Reading live health" />;
-  if (error || !data) return <ErrorBox error={error} />;
   const st = data.diagnosis.status;
   const tone = st ? STATUS_VAR[st] : 'var(--rv-hold)';
   return (
-    <Stack gap="md">
-      <Group justify="space-between" wrap="wrap">
-        <Group gap="xs">
-          {data.status && <StatusChip status={data.status} />}
-          <Text size="sm" c="dimmed">
-            {data.assets.length ? `${data.assets.length} linked assets` : 'No pipelines linked yet'}
-            {data.mode === 'demo' ? ' · demo pipelines' : ''}
-          </Text>
-        </Group>
-        <Group gap="xs">
-          {data.assets.length > 0 && (
-            <Button variant="default" leftSection={<IconMessageCircle size={16} />} onClick={() => copilot.ask(`What is the live health of ${caseName}'s pipelines, and what should we do about any problem?`)}>
-              Ask Monjez
-            </Button>
-          )}
-          {can.contributor && <Button onClick={() => setEditing(true)}>Link pipelines</Button>}
-        </Group>
-      </Group>
-
+    <>
       <div className="lv-diag" style={{background: `color-mix(in srgb, ${tone} 7%, var(--cc-surface-elevated))`, borderColor: `color-mix(in srgb, ${tone} 35%, transparent)`}}>
         <Group justify="space-between" mb={4}>
           <Title order={4}>{data.diagnosis.title}</Title>
@@ -443,25 +421,62 @@ export function LiveTab({caseId, caseName}: {caseId: string; caseName: string}) 
               </Paper>
             </Stack>
             <Stack gap="md">
-              {selected && <Detail a={selected} />}
-              <Paper className="rv-card" p="md">
-                <Title order={4}>Linked by</Title>
-                <Text size="xs" c="dimmed" mb={6}>
-                  {data.links_saved ? 'Saved for this use case.' : 'Default links for the sample use case.'}
-                </Text>
-                {data.links.map((l, i) => (
-                  <div key={i} className="lv-row">
-                    <Text size="sm">{l.pattern}</Text>
-                    <Text size="sm" c="dimmed">
-                      {data.link_kinds[l.kind] ?? l.kind}
-                    </Text>
-                  </div>
-                ))}
-              </Paper>
+              {selected && <Detail a={selected} actions={onAsset?.(selected)} />}
+              {side}
             </Stack>
           </div>
         </>
       )}
+    </>
+  );
+}
+
+export function LiveTab({caseId, caseName}: {caseId: string; caseName: string}) {
+  const {data, error, isLoading} = useLiveCase(caseId, true);
+  const can = useCan();
+  const copilot = useCopilot();
+  const [editing, setEditing] = useState(false);
+  if (isLoading) return <Loading label="Reading live health" />;
+  if (error || !data) return <ErrorBox error={error} />;
+  return (
+    <Stack gap="md">
+      <Group justify="space-between" wrap="wrap">
+        <Group gap="xs">
+          {data.status && <StatusChip status={data.status} />}
+          <Text size="sm" c="dimmed">
+            {data.assets.length ? `${data.assets.length} linked assets` : 'No pipelines linked yet'}
+            {data.mode === 'demo' ? ' · demo pipelines' : ''}
+          </Text>
+        </Group>
+        <Group gap="xs">
+          {data.assets.length > 0 && (
+            <Button variant="default" leftSection={<IconMessageCircle size={16} />} onClick={() => copilot.ask(`What is the live health of ${caseName}'s pipelines, and what should we do about any problem?`)}>
+              Ask Monjez
+            </Button>
+          )}
+          {can.contributor && <Button onClick={() => setEditing(true)}>Link pipelines</Button>}
+        </Group>
+      </Group>
+
+      <LiveBody
+        data={data}
+        side={
+          <Paper className="rv-card" p="md">
+            <Title order={4}>Linked by</Title>
+            <Text size="xs" c="dimmed" mb={6}>
+              {data.links_saved ? 'Saved for this use case.' : 'Default links for the sample use case.'}
+            </Text>
+            {data.links.map((l, i) => (
+              <div key={i} className="lv-row">
+                <Text size="sm">{l.pattern}</Text>
+                <Text size="sm" c="dimmed">
+                  {data.link_kinds[l.kind] ?? l.kind}
+                </Text>
+              </div>
+            ))}
+          </Paper>
+        }
+      />
 
       <Modal opened={editing} onClose={() => setEditing(false)} title={`Link pipelines to ${caseName}`} size="lg">
         {editing && <LinksDialog caseId={caseId} data={data} onClose={() => setEditing(false)} />}
